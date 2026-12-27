@@ -9,25 +9,18 @@ permissions:
   contents: read
 
 jobs:
+  # Devin has no command that validates a plugin. The manifests are checked as
+  # JSON here; names, keys and paths are held by the script tests below.
   manifests:
-    name: Validate manifests
+    name: Parse manifests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install Claude Code
-        run: npm install -g @anthropic-ai/claude-code
-
-      - name: Validate marketplace manifest
-        run: claude plugin validate . --strict
-
-      - name: Validate plugin manifests
+      - name: Parse every manifest and hook file
         run: |
-          for plugin in plugins/*/; do
-            echo "::group::${plugin}"
-            claude plugin validate "./${plugin}" --strict
-            echo "::endgroup::"
-          done
+          find . -path ./.git -prune -o \( -name plugin.json -o -name hooks.json \) -print0 \
+            | xargs -0 -r -n 1 jq -e 'type == "object"' > /dev/null
 
   shellcheck:
     name: ShellCheck
