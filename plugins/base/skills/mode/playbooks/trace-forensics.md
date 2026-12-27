@@ -1,6 +1,6 @@
 # Trace forensics
 
-成果物からの診断はあなたのもの。branch も commit も PR も作らない。パスはどれも入口のスキルのディレクトリから。
+成果物からの診断はあなたのもの。branch も commit も PR も作らない。パスはどれも mode のディレクトリから。
 
 動いている process を計装する `playbooks/runtime-forensics.md` とは別だ。ここでは、取られた記録がすでにある。成果物は固定のデータで、読むものだ。走らせ直さない。道具は汎用のものにする。cpuprofile と `.json.gz` には DevTools か trace の parser、spindump には text editor、heapsnapshot には heap の道具。
 

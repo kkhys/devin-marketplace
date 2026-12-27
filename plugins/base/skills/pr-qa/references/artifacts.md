@@ -2,8 +2,8 @@
 
 手順 6 の最初に読む。ケースの一覧、スクリーンショット、MP4 を PR の Artifacts タブに置き、PR の本文か review には、結果の文とリンクだけを書く。名前、リンクを置く見出し、本文の型は mode のスキルが決めている。書く前に次の 2 つを読む。
 
-- `${CLAUDE_SKILL_DIR}/../mode/artifact-templates.md`：本文の型と、どの型にも共通の決まり
-- `${CLAUDE_SKILL_DIR}/../mode/playbooks/opening-a-pr.md` の「証拠」：名前、リンクの行の形、template のある repository での置き場
+- `<mode のディレクトリ>/artifact-templates.md`：本文の型と、どの型にも共通の決まり
+- `<mode のディレクトリ>/playbooks/opening-a-pr.md` の「証拠」：名前、リンクの行の形、template のある repository での置き場
 
 ## 出す
 
@@ -13,7 +13,7 @@
 4. 出す。`--commit` は、確かめた `headRefOid` だ。
 
    ```bash
-   bash "${CLAUDE_SKILL_DIR}/../mode/scripts/publish-artifact.sh" <url> <name> verification.md \
+   bash "<mode のディレクトリ>/scripts/publish-artifact.sh" <url> <name> verification.md \
      --commit <headRefOid> --attach ./<n>-<state>.png --attach ./qa.mp4
    ```
 
@@ -49,6 +49,6 @@ review の本文には、ケースの一覧と結果を文で書き、最後に�
 - 証拠: [review-verification](https://github.com/OWNER/REPO/pull/123/artifacts/2)
 ```
 
-- 人が `/base:pr-qa --review` と打ったとき：この section を `qa-body.md` に書き、ファイルを付けずに `bash "${CLAUDE_SKILL_DIR}/scripts/place-qa-review.sh" <url> qa-body.md` で、ユーザーの pending review に置く。
+- 人が `/base:pr-qa --review` と打ったとき：この section を `qa-body.md` に書き、ファイルを付けずに `bash "<mode のディレクトリ>/../pr-qa/scripts/place-qa-review.sh" <url> qa-body.md` で、ユーザーの pending review に置く。
 - `base:qa-recorder` として `playbooks/reviewing-a-pr.md` から呼ばれたとき：review には触らない。アーティファクトの number と URL を返す。review の本文の `Evidence` は本体が書く。
 - 指摘ごとの証拠は、その行の comment から、アーティファクトのリンクに見出しとケースの番号を添えて指す（`[review-verification の Cases 3](<URL>)`）。アーティファクトの見出しには anchor が付かないので、見出しへの直リンクは張れない。

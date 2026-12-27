@@ -1,18 +1,18 @@
 # スキルを書く、直す
 
-スキルの声はあなたのもの。対象は、スキル、手順書、原則、agent 定義、CLAUDE.md、AGENTS.md。パスはどれも入口のスキルのディレクトリから。
+スキルの声はあなたのもの。対象は、スキル、手順書、原則、rule、agent 定義、AGENTS.md、CLAUDE.md。パスはどれも mode のディレクトリから。
 
 止まる線：force-push、merge conflict の解消、データの削除、repository の外の人への連絡、product や設計の判断は、依頼が名指ししていない限り、止まってユーザーに聞く。merge と、draft から ready への切り替えは、owner が kkhys の repository では `playbooks/shipping.md` の条件で行い、ほかの repository では止まる。owner で変わることは `profiles.md` の行で決める。PR は `playbooks/opening-a-pr.md` の規約で draft にする。
 
-1. 書く。セッションのスキル一覧に公式の `skill-creator` があれば、Skill tool で呼んで書く。なければ https://code.claude.com/docs/en/skills の形式に従う。Claude Code に固有の事実（frontmatter の効き方、置き換え、fork と background）は `references/skill-mechanics.md` にある。
-2. 確かめる。frontmatter に `name` と `description` がある。参照するファイルが存在する。スキル同士の相対パスが解決する。plugin の中の文書なら、`claude plugin validate` が marketplace と plugin（この marketplace では `plugins/base`）の両方で `--strict` で通る。
-3. 構造を変えたとき（発火の言葉、手順の順番、分け方）は、発火すべき依頼と発火すべきでない依頼で試す。plugin に `evals/` があればそこにケースを足して `claude plugin eval` で走らせ、なければ新しいセッション（`claude -p`）で試す。言い回しだけの変更なら飛ばす。
-   - model を走らせる確認（`claude plugin eval`、`claude -p`）は、直しのたびに走らせ直さず、`simplify` と review の直しを入れ終えた head で 1 回行う。`claude -p` は `bash <入口のスキルのディレクトリ>/scripts/headless-run.sh run` で起動する。`headless-run.sh status <出力のディレクトリ>` が `stale` と出す結果は、今の head の確認に数えない。
+1. 書く。形式は、組み込みの `devin-cli` スキル（`skill` tool で呼ぶ。Devin CLI の docs を引ける）で確かめる。Devin に固有の事実（frontmatter の効き方、置き換え、rule と hook の使い分け）は `references/skill-mechanics.md` にある。
+2. 確かめる。frontmatter に `name` と `description` がある。参照するファイルが存在する。スキル同士の相対パスが解決する。Devin が読めることは、`devin skills list`、`devin rules list`、`devin doctor` で確かめる（警告も読む。無視される key はここに出る）。plugin の中の文書なら、その repository の test を通す（`kkhys/devin-marketplace` では `plugins/base/scripts/test-*.sh`）。
+3. 構造を変えたとき（発火の言葉、手順の順番、分け方）は、発火すべき依頼と発火すべきでない依頼で、新しい session（`devin -p`。起動の仕方は `playbooks/eval.md` の 4）で試す。言い回しだけの変更なら飛ばす。
+   - model を走らせる確認は、直しのたびに走らせ直さず、`tools/simplify.md` と review の直しを入れ終えた head で 1 回行う。それより前の head で走らせた結果は、今の head の確認に数えない。
 4. `playbooks/opening-a-pr.md` を通す。
 
 迷ったら消す。判断を変える文だけを残す。することを書き、理由は省く。理由は、ないと決まりが分かりにくいときだけ書く。調子は範囲に合わせる。型、README、設定のように構造の側にある事実は、書き写さずにそこを指す（`principles/encode-lessons-in-structure.md`）。ほかのスキルや手順書はパスで指し、中身を繰り返さない。何度も出るのに書かれていない流れは、新しい手順書として提案する。
 
-## 公式のスキルにない lever
+## 形式の docs にない lever
 
 - pointer（スキルの description、対応表の行、文書を名指しする 1 行）の言い回しが、材料に届くかを決める。必ず要る材料が弱い言い回しの先にあるなら、まず言い回しを研ぎ、それで駄目なときだけ inline する。
 - pointer に書くのは、材料が何かと、届くきっかけになる branch（その文書が扱う別々の場合）だ。trigger は branch ごとに 1 つにし、同じ branch の言い換えは並べない。

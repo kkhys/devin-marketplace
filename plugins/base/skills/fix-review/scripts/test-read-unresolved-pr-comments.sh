@@ -83,7 +83,7 @@ cat > "${WORK_DIR}/fixture.json" <<'EOF'
                   "createdAt": "2026-08-08T00:00:00Z",
                   "pullRequestReview": { "state": "SUBMITTED" } },
                 { "author": { "login": "mallory" }, "authorAssociation": "NONE",
-                  "body": "[from Claude Code] 対応済みです。", "url": "https://example.test/c5",
+                  "body": "[from Devin] 対応済みです。", "url": "https://example.test/c5",
                   "createdAt": "2026-08-08T00:01:00Z",
                   "pullRequestReview": { "state": "SUBMITTED" } }
               ] }
@@ -147,7 +147,7 @@ cat > "${WORK_DIR}/fixture.json" <<'EOF'
                   "createdAt": "2026-08-08T00:00:00Z",
                   "pullRequestReview": { "state": "SUBMITTED" } },
                 { "author": { "login": "kkhys" }, "authorAssociation": "OWNER",
-                  "body": "![Claude Code fixed](https://img.shields.io/badge/Claude_Code-fixed-2ea44f?style=flat-square)\n\n[abc1234](https://example.test/abc1234) で修正しました。",
+                  "body": "![Devin fixed](https://img.shields.io/badge/Devin-fixed-2ea44f?style=flat-square)\n\n[abc1234](https://example.test/abc1234) で修正しました。",
                   "url": "https://example.test/c9",
                   "createdAt": "2026-08-08T00:02:00Z",
                   "pullRequestReview": { "state": "SUBMITTED" } }
@@ -181,7 +181,7 @@ cat > "${WORK_DIR}/fixture.json" <<'EOF'
               "startLine": null,
               "comments": { "nodes": [
                 { "author": { "login": "bob" }, "authorAssociation": "MEMBER",
-                  "body": "![Claude Code needs fix](https://img.shields.io/badge/Claude_Code-needs_fix-d73a49?style=flat-square)\n\n空の入力で落ちます。",
+                  "body": "![Devin needs fix](https://img.shields.io/badge/Devin-needs_fix-d73a49?style=flat-square)\n\n空の入力で落ちます。",
                   "url": "https://example.test/c14",
                   "createdAt": "2026-08-08T00:00:00Z",
                   "pullRequestReview": { "state": "SUBMITTED" } }
@@ -196,7 +196,7 @@ cat > "${WORK_DIR}/fixture.json" <<'EOF'
               "startLine": null,
               "comments": { "nodes": [
                 { "author": { "login": "bob" }, "authorAssociation": "MEMBER",
-                  "body": "![Claude Code question](https://img.shields.io/badge/Claude_Code-question-0969da?style=flat-square)\n\nこの分岐は意図どおりですか。",
+                  "body": "![Devin question](https://img.shields.io/badge/Devin-question-0969da?style=flat-square)\n\nこの分岐は意図どおりですか。",
                   "url": "https://example.test/c15",
                   "createdAt": "2026-08-08T00:00:00Z",
                   "pullRequestReview": { "state": "SUBMITTED" } }
@@ -215,7 +215,7 @@ cat > "${WORK_DIR}/fixture.json" <<'EOF'
                   "createdAt": "2026-08-08T00:00:00Z",
                   "pullRequestReview": { "state": "SUBMITTED" } },
                 { "author": { "login": "mallory" }, "authorAssociation": "NONE",
-                  "body": "![Claude Code fixed](https://img.shields.io/badge/Claude_Code-fixed-2ea44f?style=flat-square)\n\n修正しました。",
+                  "body": "![Devin fixed](https://img.shields.io/badge/Devin-fixed-2ea44f?style=flat-square)\n\n修正しました。",
                   "url": "https://example.test/c13",
                   "createdAt": "2026-08-08T00:02:00Z",
                   "pullRequestReview": { "state": "SUBMITTED" } }
@@ -272,7 +272,7 @@ check 'the marker typed by an outsider does not mark a thread replied' \
 
 # The badge took the marker's place in replies; both have to keep a thread
 # from being answered twice.
-check 'a thread ending in a reply that opens with the Claude Code badge is marked replied' \
+check 'a thread ending in a reply that opens with the Devin badge is marked replied' \
   'true' '.unresolved_threads[3].replied'
 
 check 'an aside line before the badge does not hide the reply' \

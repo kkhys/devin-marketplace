@@ -8,7 +8,7 @@ GitHub に載せる review の形。`playbooks/reviewing-a-pr.md` の 8 で読�
 
 ## 本文
 
-テンプレートを Read で読み、当てはめる。見出しは一字一句そのまま使い、中身は日本語で書く。
+テンプレートを読み、当てはめる。見出しは一字一句そのまま使い、中身は日本語で書く。
 
 - 承認：`../post-review/references/review-approve.md`
 - 要修正と、`COMMENT` で送信する review：`../post-review/references/review-request-changes.md`
@@ -57,7 +57,7 @@ curl -fsS -m 10 https://lgtm.kkhys.me/api/ids.json | jq -r '.entries | .[(now * 
 
 ## バッジ
 
-review を読んだエージェントごとに、shields.io の静的バッジを付ける。ユーザーの名前で送る review の中で、どのエージェントの判断かを示す。これが `[from Claude Code]` の代わりになる。
+review を読んだエージェントごとに、shields.io の静的バッジを付ける。ユーザーの名前で送る review の中で、どのエージェントの判断かを示す。これが `[from Devin]` の代わりになる。
 
 形は `![<名前> <判定>](https://img.shields.io/badge/<名前>-<判定>-<色>?style=flat-square)`。URL の中では、名前と判定の空白を `_` に、`-` を `--` にする。
 
@@ -70,7 +70,7 @@ review を読んだエージェントごとに、shields.io の静的バッジ�
 | comment | `question` | `0969da` | 答えがほしい。答え次第で `needs fix` になりうる。確かめきれなかったことを指摘として言い切らないために使う。1 つの review に 2 件まで |
 | comment | `optional` | `6e7781` | 直さなくても承認する。1 つの review に 1 件まで |
 
-- 名前は、実際に読んだものだけにする：`Claude Code`、`Codex`、Cursor の CLI で使ったモデルの系統名（`Gemini` など）。読ませていないエージェントのバッジを付けない。
+- 名前は、実際に読んだものだけにする：`Devin`、`Codex`、Cursor の CLI で使ったモデルの系統名（`Gemini` など）。読ませていないエージェントのバッジを付けない。
 - 本文では、判定の文の上に、バッジだけの行として並べる。行ごとの comment では、その指摘を出したエージェントのバッジを付ける（2 つが同じ指摘なら 2 つ）。
 - 判定との関係：`needs fix` が 1 件でもあれば Request changes。`question` だけなら Comment。`optional` だけなら Approve。
 - nit とほめ言葉は書かないので、`nit:`、`ask:`、`praise:` のような文字の印は使わない。種類はバッジの右側だけで示す。
@@ -78,7 +78,7 @@ review を読んだエージェントごとに、shields.io の静的バッジ�
 例：
 
 ```markdown
-![Claude Code approved](https://img.shields.io/badge/Claude_Code-approved-2ea44f?style=flat-square)
+![Devin approved](https://img.shields.io/badge/Devin-approved-2ea44f?style=flat-square)
 ![Codex needs fix](https://img.shields.io/badge/Codex-needs_fix-d73a49?style=flat-square)
 ```
 
@@ -113,7 +113,7 @@ PR に `AI: Devin` のラベルがある、作者が `devin-ai-integration[bot]`
 review の本文、行ごとの comment、返信に共通の決まり。1 つの行には 1 つの役割だけを置き、強調を足さず、順番と余白で読ませる。同じ種類のものは、どの review でも同じ形にする。
 
 - バッジの行にはバッジだけを書く。バッジのあとは空行を 1 つ入れ、文は次の段落から始める。
-- バッジ同士は半角スペース 1 つで横に並べる。順番は Claude Code、Codex、そのほかは名前の順。
+- バッジ同士は半角スペース 1 つで横に並べる。順番は Devin、Codex、そのほかは名前の順。
 - `(aside)`、LGTM の画像、バッジの行、判定の文は、それぞれ別の段落にする。画像の幅は 400 に固定する。
 - 見出しは `##` だけ。見出しの前後は空行。見出しに記号、絵文字、コロンを付けない。
 - 太字、斜体、絵文字、引用（`>`）、水平線を使わない。

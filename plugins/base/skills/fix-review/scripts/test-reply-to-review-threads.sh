@@ -84,13 +84,13 @@ check_marker() {
 }
 
 check_marker 'the marker is prepended to a plain body' \
-  '"abc1234 で修正しました。"' '[from Claude Code] abc1234 で修正しました。'
+  '"abc1234 で修正しました。"' '[from Devin] abc1234 で修正しました。'
 check_marker 'an already-marked body is left alone' \
-  '"[from Claude Code] すでに付いている"' '[from Claude Code] すでに付いている'
+  '"[from Devin] すでに付いている"' '[from Devin] すでに付いている'
 check_marker 'a null body becomes the bare marker' \
-  'null' '[from Claude Code]'
+  'null' '[from Devin]'
 check_marker 'an empty body becomes the bare marker' \
-  '""' '[from Claude Code]'
+  '""' '[from Devin]'
 
 # gh stub: keeps the body of every reply it is asked to post, one JSON string
 # per line.
@@ -109,7 +109,7 @@ done
 EOF
 chmod +x "${WORK_DIR}/bin/gh"
 
-readonly FIXED='![Claude Code fixed](https://img.shields.io/badge/Claude_Code-fixed-2ea44f?style=flat-square)'
+readonly FIXED='![Devin fixed](https://img.shields.io/badge/Devin-fixed-2ea44f?style=flat-square)'
 
 # Posts a payload through the stub and prints the bodies that reached it as a
 # JSON array ([] when nothing was posted). The exit code lands in ${WORK_DIR}/code.
@@ -144,7 +144,7 @@ replies() {
 }
 
 check_posted 'a plain reply is posted with the marker' \
-  '["[from Claude Code] abc1234 で修正しました。"]' \
+  '["[from Devin] abc1234 で修正しました。"]' \
   "$(posted "$(replies '' 'abc1234 で修正しました。')")"
 
 check_posted 'with attribution badge a reply that opens with a badge carries no marker, and gets its blank line' \
@@ -159,13 +159,13 @@ check_posted 'posting the normalized reply again gives the same text' \
 提案のとおり修正しました。")")"
 
 check_posted 'with attribution badge a reply without a badge still gets the marker' \
-  '["[from Claude Code] 提案のとおり修正しました。"]' \
+  '["[from Devin] 提案のとおり修正しました。"]' \
   "$(posted "$(replies badge '提案のとおり修正しました。')")"
 
 check_posted 'a badge without the attribution item keeps the marker' \
   'true' "$(posted "$(replies '' "${FIXED}
 
-提案のとおり修正しました。")" | jq '.[0] | startswith("[from Claude Code] ")')"
+提案のとおり修正しました。")" | jq '.[0] | startswith("[from Devin] ")')"
 
 # Every reply this script posts has to be one the thread reader takes for the
 # agent's: a reply it does not recognize is answered a second time.

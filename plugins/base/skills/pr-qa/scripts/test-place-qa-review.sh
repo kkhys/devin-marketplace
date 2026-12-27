@@ -132,7 +132,7 @@ expect_lacks 'the video keeps no image syntax' "${review}" '![](https://github.c
 expect_contains 'a file the body does not reference is appended' "${review}" \
   $'\n\n![3-extra](https://github.com/user-attachments/assets/asset-4)'
 expect_lacks 'no local path survives' "${review}" './'
-expect_lacks 'no attribution marker is added' "${review}" '[from Claude Code]'
+expect_lacks 'no attribution marker is added' "${review}" '[from Devin]'
 expect_contains 'the file name is URL-encoded for the upload' "${log}" \
   'name=1-%E5%88%9D%E6%9C%9F%E8%A1%A8%E7%A4%BA.png\&content_type=image%2Fpng\&repository_id=42'
 expect_contains 'a video uploads with its own content type' "${log}" 'name=qa.mp4\&content_type=video%2Fmp4'
@@ -143,7 +143,7 @@ expect_contains 'the report names the PR' "${RUN_OUTPUT}" 'PENDING review create
 
 # --- An existing pending review ---------------------------------------------
 
-export FAKE_PENDING_BODY=$'[from Claude Code] 指摘が 1 件\r\n\r\n## Manual QA\r\n\r\n| old |\r\n\r\n### 録画\r\n\r\nold-url\r\n\r\n## Other\r\n\r\nkeep'
+export FAKE_PENDING_BODY=$'[from Devin] 指摘が 1 件\r\n\r\n## Manual QA\r\n\r\n| old |\r\n\r\n### 録画\r\n\r\nold-url\r\n\r\n## Other\r\n\r\nkeep'
 if run 7 qa-body.md ./qa.mp4; then
   ok 'a run against an existing pending review exits 0'
 else
@@ -153,7 +153,7 @@ review="$(cat "${FAKE_GH_LOG}.review")"
 log="$(cat "${FAKE_GH_LOG}")"
 expect_lacks 'with a pending review none is created' "${log}" 'pulls/7/reviews --method POST'
 expect_contains 'the pending review is updated instead' "${RUN_OUTPUT}" 'PENDING review updated with the QA report.'
-expect_contains 'the text before the earlier section is kept' "${review}" $'[from Claude Code] 指摘が 1 件\r\n\r\n## Other\r\n\r\nkeep'
+expect_contains 'the text before the earlier section is kept' "${review}" $'[from Devin] 指摘が 1 件\r\n\r\n## Other\r\n\r\nkeep'
 expect_lacks 'the earlier section is dropped' "${review}" '| old |'
 expect_lacks 'the earlier evidence is dropped' "${review}" 'old-url'
 expect_contains 'the new section follows the kept text' "${review}" $'keep\n\n## Manual QA\n'

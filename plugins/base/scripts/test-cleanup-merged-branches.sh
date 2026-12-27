@@ -19,7 +19,7 @@ readonly RUN_PATHS="${TEST_DIR}/../skills/mode/scripts/run-paths.sh"
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.com
 export GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.com
-unset CLAUDE_PROJECT_DIR
+unset DEVIN_PROJECT_DIR
 
 WORK="$(mktemp -d)"
 readonly WORK
@@ -246,8 +246,8 @@ check 'a gone branch checked out in a worktree survives without a report' \
 repo="$(new_repo project-dir)"
 feature "${repo}" feat/pd
 git -C "${repo}" merge -q --no-ff -m 'merge pd' feat/pd
-(cd "${WORK}" && CLAUDE_PROJECT_DIR="${repo}" bash "${SCRIPT}" > /dev/null 2>> "${WORK}/stderr.log")
-check 'CLAUDE_PROJECT_DIR wins over the shell cwd' \
+(cd "${WORK}" && DEVIN_PROJECT_DIR="${repo}" bash "${SCRIPT}" > /dev/null 2>> "${WORK}/stderr.log")
+check 'DEVIN_PROJECT_DIR wins over the shell cwd' \
   'main' "$(branches "${repo}")"
 
 rc=0

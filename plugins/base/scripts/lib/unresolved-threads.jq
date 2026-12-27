@@ -20,19 +20,22 @@ def is_trusted:
   or (((.author.login // "") | ascii_downcase | rtrimstr("[bot]")) as $login
       | trusted_bots | index($login) != null);
 
-# An agent's reply opens with the marker (older replies) or with a Claude Code
+# An agent's reply opens with the marker (older replies) or with the agent's
 # badge of a reply kind, which replaced it; an "(aside)" line may stand before
-# the badge. A review comment carries a Claude Code badge too (needs fix,
+# the badge. A review comment carries the agent's badge too (needs fix,
 # optional), and that is a finding, not an answer. review-format.py leaves the
 # marker off a reply only when it opens with this same pattern.
+# Claude Code signs the same way under its own name, and the same user runs
+# both on one PR: a thread either of them answered is answered.
 # Yields the kind of the reply ("marker" for the older form), or null.
 def agent_reply_kind:
-  if startswith(marker) then "marker"
-  else ([ split("\n")[] | select(test("^\\s*$") | not) ]
-        | (if .[0] == "(aside)" then .[1] else .[0] end) // ""
-        | (capture("^!\\[[^\\]]*\\]\\(https://img\\.shields\\.io/badge/Claude_Code-(?<kind>fixed|no_change|deferred|question)-").kind
-           // null))
-  end;
+  . as $body
+  | if any(marker, "[from Claude Code]"; . as $m | $body | startswith($m)) then "marker"
+    else ([ split("\n")[] | select(test("^\\s*$") | not) ]
+          | (if .[0] == "(aside)" then .[1] else .[0] end) // ""
+          | (capture("^!\\[[^\\]]*\\]\\(https://img\\.shields\\.io/badge/(Devin|Claude_Code)-(?<kind>fixed|no_change|deferred|question)-").kind
+             // null))
+    end;
 
 def is_agent_reply: agent_reply_kind != null;
 

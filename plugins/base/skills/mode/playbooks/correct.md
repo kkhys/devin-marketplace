@@ -1,6 +1,6 @@
 # Correct
 
-ユーザーが、この repository の agent を同じ間違いで何度も訂正している。次の agent がその間違いをできないように、repository を変える。code は自分で書く。パスはどれも入口のスキルのディレクトリから。
+ユーザーが、この repository の agent を同じ間違いで何度も訂正している。次の agent がその間違いをできないように、repository を変える。code は自分で書く。パスはどれも mode のディレクトリから。
 
 止まる線：force-push、merge conflict の解消、データの削除、repository の外の人への連絡、product や設計の判断は、依頼が名指ししていない限り、止まってユーザーに聞く。merge と、draft から ready への切り替えは、owner が kkhys の repository では `playbooks/shipping.md` の条件で行い、ほかの repository では止まる。owner で変わることは `profiles.md` の行で決める。PR は `playbooks/opening-a-pr.md` の規約で draft にする。
 
@@ -19,12 +19,12 @@
 3. `playbooks/opening-a-pr.md` の「branch」を行い、いちばん多い種類から、種類 1 つにつき「commit」1 つで直す。新しい check はどれも、過去の本物の間違いで落ちることを証明する。同じ command を手元と CI で走らせる。例外は、違反している行に、理由、期限、人の承認を添えて置く。
 4. agent 向けの指示のファイルに、決まりと、それを強制しているものを対にした表を保つ。ユーザーに訂正されたら、間違いを直して決まりを足す。決まりがすでにあり、何も強制していないなら、それは繰り返しだ。同じ変更の中で、いちばん上の段で直す。間違いが起きえなくなった決まりは、表から落とす。
 5. PR の前の関門。diff が 1 行でも、次の 3 つが済むまで push と `gh pr create` をしない。
-   - 進行メモを上書きする：`bash <入口のスキルのディレクトリ>/scripts/progress-note.sh --request "<依頼の原文>" --end <full|draft|commit> --stage "<この手順書と段>" --done "<確かめた command と結果>" --next "draft PR を作る"`。圧縮や中断のあとは、これを読んで続ける。
-   - `simplify` スキルを Skill tool で呼び、branch の diff を掃除する。追加行が 0（`git diff --numstat <base>...HEAD` の 1 列目がどれも 0）なら呼ばず、todo に `n/a: 追加行 0` と書く。
-   - `tools/no-comments.md` を Read で読み、その手順を最後の報告まで行う。変更は「commit」する。
+   - 進行メモを上書きする：`bash <mode のディレクトリ>/scripts/progress-note.sh --request "<依頼の原文>" --end <full|draft|commit> --stage "<この手順書と段>" --done "<確かめた command と結果>" --next "draft PR を作る"`。圧縮や中断のあとは、これを読んで続ける。
+   - `tools/simplify.md` を読んで、branch の diff を掃除する。追加行が 0（`git diff --numstat <base>...HEAD` の 1 列目がどれも 0）なら呼ばず、todo に `n/a: 追加行 0` と書く。
+   - `tools/no-comments.md` を読み、その手順を最後の報告まで行う。変更は「commit」する。
 6. `playbooks/opening-a-pr.md` を「PR」まで通しで行い、draft PR を作る。本文は `tools/unslop.md` に通す。続けて「PR のあと」を行う。
 7. `babysit` を呼び、CI が green で未解決の thread がなくなるまで見張る。
-8. `playbooks/shipping.md` を Read で読み、1 から行う。merge したときも、止まったときも、続けて `playbooks/reflect.md` の「毎回の記録」を行い、報告を出す。
-   - shipping の 1 で owner が `kkhys` でなかったとき：ready にも merge にもしない。`bash <入口のスキルのディレクトリ>/../babysit/scripts/pr-watch.sh --pr <URL> --once` の snapshot で、`ci.is_green` が true でないか、`reviews.unresolved_thread_count` が 0 でなければ、見張りは green に着いていない。検証役を起動せず、止まっている理由を報告する。green に着いていて、`verification` の `## Verifier` に今の head（snapshot の `pr.head_sha`）での判定がなければ、Agent tool を `subagent_type: "base:verifier"` で 1 回だけ起動する。kickoff は PR の URL と head の SHA の 2 行だけで、`worker.md` の行も `model` も付けない。返った block を `artifact-templates.md` の `## Verifier` のとおりに `verification` に書き足し（`verification` がない PR では報告にだけ載せる）、判定を報告に書く。`FAIL` は内容を報告して止まり、直しには戻らない。
+8. `playbooks/shipping.md` を読み、1 から行う。merge したときも、止まったときも、続けて `playbooks/reflect.md` の「毎回の記録」を行い、報告を出す。
+   - shipping の 1 で owner が `kkhys` でなかったとき：ready にも merge にもしない。`bash <mode のディレクトリ>/../babysit/scripts/pr-watch.sh --pr <URL> --once` の snapshot で、`ci.is_green` が true でないか、`reviews.unresolved_thread_count` が 0 でなければ、見張りは green に着いていない。検証役を起動せず、止まっている理由を報告する。green に着いていて、`verification` の `## Verifier` に今の head（snapshot の `pr.head_sha`）での判定がなければ、`run_subagent` を profile `base:verifier` で 1 回だけ起動する。kickoff は PR の URL と head の SHA の 2 行だけで、`worker.md` の行も付けない。返った block を `artifact-templates.md` の `## Verifier` のとおりに `verification` に書き足し（`verification` がない PR では報告にだけ載せる）、判定を報告に書く。`FAIL` は内容を報告して止まり、直しには戻らない。
 
 報告：種類ごとに、証拠、選んだ段、それより上の段が効かなかった理由。最後に、5 から 8 の段ごとに、呼んだスキルや道具と結果を 1 行ずつ書く。

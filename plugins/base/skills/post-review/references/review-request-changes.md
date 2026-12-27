@@ -5,7 +5,7 @@
 ```markdown
 (aside)
 
-![Claude Code needs fix](https://img.shields.io/badge/Claude_Code-needs_fix-d73a49?style=flat-square)
+![Devin needs fix](https://img.shields.io/badge/Devin-needs_fix-d73a49?style=flat-square)
 
 <直してほしい振る舞いを利用者の目線で 1 文>修正をお願いします。
 

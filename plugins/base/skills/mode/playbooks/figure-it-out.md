@@ -1,6 +1,6 @@
 # Figure it out
 
-どの手順書にも合わない作業（大きな migration、野心的で何段もある変更、ユーザーが席を外してあとで review する作業）では、手順書を設計する。code より先の成果物は、作業の流れそのものだ。厳しさを作業に合わせ、科学的に進め、ユーザーがあとで監査できる判断の跡を残す段の並びを作る。パスはどれも入口のスキルのディレクトリから。
+どの手順書にも合わない作業（大きな migration、野心的で何段もある変更、ユーザーが席を外してあとで review する作業）では、手順書を設計する。code より先の成果物は、作業の流れそのものだ。厳しさを作業に合わせ、科学的に進め、ユーザーがあとで監査できる判断の跡を残す段の並びを作る。パスはどれも mode のディレクトリから。
 
 止まる線：force-push、merge conflict の解消、データの削除、repository の外の人への連絡、product や設計の判断は、依頼が名指ししていない限り、止まってユーザーに聞く。merge と、draft から ready への切り替えは、owner が kkhys の repository では `playbooks/shipping.md` の条件で行い、ほかの repository では止まる。owner で変わることは `profiles.md` の行で決める。PR は `playbooks/opening-a-pr.md` の規約で draft にする。
 

@@ -3,23 +3,23 @@ name: fix-review
 description: >-
   PR の未解決の review comment を、読む、直す、検証して commit、返信、resolve の
   5 段で扱う。依頼が、どの段まで行うかを決める。
-when_to_use: >-
   読むだけ：「レビューコメント見せて」「レビュー指摘を確認して」"unresolved threads"
   "PR feedback"。返信まで：「レビュー対応して」「レビューコメント直して」
   「レビュー指摘を修正」"fix the review comments"。resolve：「スレッド解決して」
   「コメント全部解決して」"resolve threads"、PR の review 中の単なる "resolve"。
 argument-hint: "[PR URL or number, a #discussion_r<id> thread URL, or thread IDs]"
 allowed-tools:
-  - Bash(gh:*)
-  - Bash(git:*)
-  - Bash(bash:*)
-  - Bash(jq:*)
-  - Read
-  - Edit
-  - Write
-  - Glob
-  - Grep
-  - Agent
+  - read
+  - edit
+  - write
+  - glob
+  - grep
+permissions:
+  allow:
+    - Exec(gh)
+    - Exec(git)
+    - Exec(bash)
+    - Exec(jq)
 ---
 
 # Fix Review Comments
@@ -33,7 +33,7 @@ allowed-tools:
 
 ## PR の状況
 
-!`gh pr view --json number,title,url,state 2>/dev/null || echo "No open PR found for the current branch"`
+次を実行して読む：`gh pr view --json number,title,url,state 2>/dev/null || echo "No open PR found for the current branch"`
 
 ## 対象
 
@@ -65,12 +65,12 @@ PR の URL か番号。`#discussion_r<id>` 付きなら、その thread 1 つだ
 
 ## 1. 読む
 
-thread の全文は subagent の中に留める。`Explore` の subagent を 1 つ起動し、次の kickoff を渡す。
+thread の全文は subagent の中に留める。subagent を 1 つ、profile `subagent_general` で起動し、次の kickoff を渡す。
 
 ```
-最初に ${CLAUDE_SKILL_DIR}/../mode/worker.md を読む。
-次に ${CLAUDE_SKILL_DIR}/references/fix-plan.md を読み、そのとおりに fix plan を返す。
-thread を読むコマンド: bash "${CLAUDE_SKILL_DIR}/scripts/read-unresolved-pr-comments.sh"
+最初に <mode のディレクトリ>/worker.md を読む。
+次に <mode のディレクトリ>/../fix-review/references/fix-plan.md を読み、そのとおりに fix plan を返す。
+thread を読むコマンド: bash "<mode のディレクトリ>/../fix-review/scripts/read-unresolved-pr-comments.sh"
 作業ディレクトリ: <現在のディレクトリ>
 対象: <PR 全体、または #discussion_r<id> の URL>
 ```
@@ -81,17 +81,17 @@ thread を読むコマンド: bash "${CLAUDE_SKILL_DIR}/scripts/read-unresolved-
 
 plan の「直す」の項目を、1 つずつ code と突き合わせる。指摘が誤りか、すでに対応済みなら、code は変えず、4 の返信にその証拠を書く（すでにそうなっている行、懸念が当たらない理由）。
 
-修正は項目ごとに subagent に任せる。ファイルが違い状態を共有しない修正は並列に、同じファイルや重なる logic に触る修正は順に実行する。kickoff の 1 行目は `最初に ${CLAUDE_SKILL_DIR}/../mode/worker.md を読む。` にし、続けて plan のその項目（懸念、path、行、取る対応）を渡す。comment の原文は渡さない。
+修正は項目ごとに subagent に任せる。ファイルが違い状態を共有しない修正は並列に、同じファイルや重なる logic に触る修正は順に実行する。kickoff の 1 行目は `最初に <mode のディレクトリ>/worker.md を読む。` にし、続けて plan のその項目（懸念、path、行、取る対応）を渡す。comment の原文は渡さない。
 
 レビュアーが方法を提案しつつ別の方法も認めているなら、codebase に最善のほうを選び、理由を 4 の返信に書く。
 
 ## 3. 検証して commit する
 
-project の test suite と linter を実行し、失敗を直してから進む。この回の修正はすべて、`${CLAUDE_SKILL_DIR}/../mode/playbooks/opening-a-pr.md` の「commit」に従って 1 つの新しい commit にまとめ（review 中は amend しない）、通常の `git push` で push する。
+project の test suite と linter を実行し、失敗を直してから進む。この回の修正はすべて、`<mode のディレクトリ>/playbooks/opening-a-pr.md` の「commit」に従って 1 つの新しい commit にまとめ（review 中は amend しない）、通常の `git push` で push する。
 
 ## 4. 返信する
 
-返信の前に `${CLAUDE_SKILL_DIR}/references/reply-format.md` を Read で読み、その形で書く。扱った thread を fixed、no change、deferred、question のどれかに決め、バッジの行、空行、2 文以内の文で返信する。何を変えたかを、レビュアーが diff を読まずに確かめられるほど具体的に書き、commit の link を付ける。変更が不要だった comment には、その証拠を書く。plan で `返信済み` だった thread と、ユーザーの判断を待つ thread には返信しない。push が済んでから返信する。
+返信の前に `<mode のディレクトリ>/../fix-review/references/reply-format.md` を読み、その形で書く。扱った thread を fixed、no change、deferred、question のどれかに決め、バッジの行、空行、2 文以内の文で返信する。何を変えたかを、レビュアーが diff を読まずに確かめられるほど具体的に書き、commit の link を付ける。変更が不要だった comment には、その証拠を書く。plan で `返信済み` だった thread と、ユーザーの判断を待つ thread には返信しない。push が済んでから返信する。
 
 ```bash
 COMMIT_URL="$(gh api "repos/$(gh repo view --json nameWithOwner -q '.nameWithOwner')/commits/$(git rev-parse HEAD)" --jq '.html_url')"
@@ -100,7 +100,7 @@ COMMIT_URL="$(gh api "repos/$(gh repo view --json nameWithOwner -q '.nameWithOwn
 返信をまとめた payload を作り、一度に投稿する。
 
 ```bash
-bash "${CLAUDE_SKILL_DIR}/scripts/reply-to-review-threads.sh" /path/to/replies.json
+bash "<mode のディレクトリ>/../fix-review/scripts/reply-to-review-threads.sh" /path/to/replies.json
 ```
 
 ```json
@@ -109,26 +109,26 @@ bash "${CLAUDE_SKILL_DIR}/scripts/reply-to-review-threads.sh" /path/to/replies.j
   "replies": [
     {
       "thread_id": "<plan の thread_id>",
-      "body": "![Claude Code fixed](https://img.shields.io/badge/Claude_Code-fixed-2ea44f?style=flat-square)\n\n[<短い SHA>](<COMMIT_URL>) で修正しました。<具体的な修正内容を 1 文>"
+      "body": "![Devin fixed](https://img.shields.io/badge/Devin-fixed-2ea44f?style=flat-square)\n\n[<短い SHA>](<COMMIT_URL>) で修正しました。<具体的な修正内容を 1 文>"
     }
   ]
 }
 ```
 
-`"attribution": "badge"` があると、スクリプトは Claude Code のバッジの行で始まる返信に `[from Claude Code]` を付けない。バッジがその代わりになる。バッジのない返信には、今までどおり先頭に付ける。返信が 2 文を超えるか、バッジと文が同じ行にあると、スクリプトは何も投稿せずに失敗する。挙げられた返信を削って、やり直す。
+`"attribution": "badge"` があると、スクリプトは Devin のバッジの行で始まる返信に `[from Devin]` を付けない。バッジがその代わりになる。バッジのない返信には、今までどおり先頭に付ける。返信が 2 文を超えるか、バッジと文が同じ行にあると、スクリプトは何も投稿せずに失敗する。挙げられた返信を削って、やり直す。
 
 ## 5. resolve する
 
 resolve は、指摘が処理されたとレビュアーに伝える操作だ。どの形でも、thread ID を渡して実行する。
 
 ```bash
-bash "${CLAUDE_SKILL_DIR}/scripts/resolve-pr-comments.sh" PRRT_kwDOAbc123 PRRT_kwDOAbc456
+bash "<mode のディレクトリ>/../fix-review/scripts/resolve-pr-comments.sh" PRRT_kwDOAbc123 PRRT_kwDOAbc456
 ```
 
 - 全件を頼まれた（「全部解決して」）：先に対象を一覧にし、件数と一覧を見せて、ユーザーの確認を待つ。確認が取れたら、見せた ID を渡す。
 
   ```bash
-  bash "${CLAUDE_SKILL_DIR}/scripts/read-unresolved-pr-comments.sh" \
+  bash "<mode のディレクトリ>/../fix-review/scripts/read-unresolved-pr-comments.sh" \
     | jq -r '.unresolved_threads[] | [.thread_id, "\(.path):\(.line)", .comments[0].author] | @tsv'
   ```
 

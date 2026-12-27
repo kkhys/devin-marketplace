@@ -6,7 +6,7 @@
 
 ## 1. 説明する
 
-読み取りだけの subagent を 1 つ、Agent tool で起動する（`subagent_type: general-purpose`）。探索と説明を 1 回で行わせる。kickoff は、入口の決まりどおり `worker.md` を読ませる行で始め、ユーザーの質問と次の brief を渡す。
+読み取りだけの subagent を 1 つ、`run_subagent` で起動する（profile は `subagent_explore`）。探索と説明を 1 回で行わせる。kickoff は、入口の決まりどおり `worker.md` を読ませる行で始め、ユーザーの質問と次の brief を渡す。
 
 > あなたは senior engineer に向けて architecture の説明を書く。codebase を探り、この領域を知らない senior engineer が読んで、しっかりした mental model を持ち帰れる説明を書く。読んだ人が、自信を持ってそこで作業を始められるくらい architecture を理解できること。codebase は読むだけで、書き換えない。
 

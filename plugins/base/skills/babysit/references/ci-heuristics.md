@@ -5,7 +5,7 @@ snapshot に `diagnose_ci_failure` があるときと、1 回だけの診断（`
 ## まず証拠を取る
 
 ```bash
-bash "${CLAUDE_SKILL_DIR}/scripts/pr-watch.sh" --failed-logs
+bash "<mode のディレクトリ>/../babysit/scripts/pr-watch.sh" --failed-logs
 ```
 
 head SHA で失敗したすべての job について、log の末尾を出力する（timestamp と job 後の cleanup は取り除いてある）。job ごとの log endpoint を使うので、run 全体が終わる前でも読める。`gh run view --log-failed` は run が終わるまで空のままだ。

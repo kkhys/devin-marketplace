@@ -22,21 +22,21 @@
 
 ## 型
 
-バッジの行、空行、文。バッジの形は review と同じ shields.io の静的バッジで、名前は `Claude Code`、判定は上の表。このバッジが `[from Claude Code]` の代わりになる。見た目の決まりは `../../mode/playbooks/review-format.md` の「見た目」に従う。
+バッジの行、空行、文。バッジの形は review と同じ shields.io の静的バッジで、名前は `Devin`、判定は上の表。このバッジが `[from Devin]` の代わりになる。見た目の決まりは `../../mode/playbooks/review-format.md` の「見た目」に従う。
 
 ```markdown
-![Claude Code fixed](https://img.shields.io/badge/Claude_Code-fixed-2ea44f?style=flat-square)
+![Devin fixed](https://img.shields.io/badge/Devin-fixed-2ea44f?style=flat-square)
 
 [abc1234](https://github.com/<owner>/<repo>/commit/<sha>) で修正しました。秒を 2 桁に 0 埋めし、65000 ms が `1:05` になります。
 ```
 
-payload には `"attribution": "badge"` を足す。script は、Claude Code のバッジの行で始まる返信にだけ marker を付けずに投稿し、それ以外には今までどおり `[from Claude Code]` を付ける。
+payload には `"attribution": "badge"` を足す。script は、Devin のバッジの行で始まる返信にだけ marker を付けずに投稿し、それ以外には今までどおり `[from Devin]` を付ける。
 
 ```json
 {
   "attribution": "badge",
   "replies": [
-    { "thread_id": "<plan の thread_id>", "body": "![Claude Code fixed](…)\n\n[abc1234](…) で修正しました。…" }
+    { "thread_id": "<plan の thread_id>", "body": "![Devin fixed](…)\n\n[abc1234](…) で修正しました。…" }
   ]
 }
 ```

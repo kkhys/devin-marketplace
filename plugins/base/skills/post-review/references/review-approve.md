@@ -7,7 +7,7 @@
 
 <a href="https://lgtm.kkhys.me/<id>"><img src="https://lgtm.kkhys.me/<id>.<format>" alt="LGTM!!" width="400" /></a>
 
-![Claude Code approved](https://img.shields.io/badge/Claude_Code-approved-2ea44f?style=flat-square)
+![Devin approved](https://img.shields.io/badge/Devin-approved-2ea44f?style=flat-square)
 
 問題ありません。<決め手を 1 文>。
 

@@ -1,18 +1,20 @@
 ---
 name: conflicts
-description: 進行中の git merge、rebase、cherry-pick の conflict を、両側の意図をたどって解消し、check を通して commit まで終える。develop を main 向けの branch に流さない。
-when_to_use: >-
+description: >-
+  進行中の git merge、rebase、cherry-pick の conflict を、両側の意図をたどって解消し、check を通して commit まで終える。develop を main 向けの branch に流さない。
   tree が conflict marker 付きで merge や rebase の途中のとき。"コンフリクト解消して"、
   "rebase が止まった"、"resolve conflicts"、"CONFLICT (content)"。conflict で PR が
   merge できないとき、develop が main 向けの branch に混ざったときも。
 argument-hint: "[PR URL(s) or the goal of this merge/rebase (optional)]"
 allowed-tools:
-  - Bash(git:*)
-  - Bash(gh:*)
-  - Read
-  - Edit
-  - Grep
-  - Glob
+  - read
+  - edit
+  - grep
+  - glob
+permissions:
+  allow:
+    - Exec(git)
+    - Exec(gh)
 ---
 
 # Resolving Merge Conflicts
@@ -33,9 +35,9 @@ $ARGUMENTS
 
 ## 現在の状態
 
-- Status: !`git status 2>/dev/null | head -5`
-- Unmerged paths: !`git diff --name-only --diff-filter=U 2>/dev/null`
-- PR: !`gh pr view --json baseRefName,headRefName,mergeStateStatus 2>/dev/null`
+- Status: `git status 2>/dev/null | head -5` を実行して読む
+- Unmerged paths: `git diff --name-only --diff-filter=U 2>/dev/null` を実行して読む
+- PR: `gh pr view --json baseRefName,headRefName,mergeStateStatus 2>/dev/null` を実行して読む
 
 ## 出発点
 
@@ -69,7 +71,7 @@ tree が clean で、GitHub が conflict を報告する PR があるなら、�
 
 4. project の自動 check を見つけて実行する。たいてい typecheck、test、format の順。`package.json` の scripts、Makefile、CI の workflow を見る。merge が壊したものを直す。
 
-5. merge / rebase を終える。すべてを stage して commit する。Bash tool は editor を操作できないので、非対話で進める。
+5. merge / rebase を終える。すべてを stage して commit する。`exec` は editor を操作できないので、非対話で進める。
    - merge → `git commit --no-edit`
    - rebase → `GIT_EDITOR=true git rebase --continue`。止まるたびに手順 1〜4 を繰り返し、`git status` が clean になるまで続ける
    - cherry-pick → `git cherry-pick --continue`
@@ -86,7 +88,7 @@ develop 向け PR での GitHub の "Update branch" と、web の "Resolve confl
 git push --force-with-lease=<branch>:<merge-sha> origin <pre-merge-sha>:refs/heads/<branch>
 ```
 
-revert ではなく reset にする。revert は develop の commit を祖先に残す。その branch が main に届くと、git は develop の feature を merge 済みと見なし、それぞれの PR が入るときに落とす。force push が permission の層で拒否されたら、`!` で実行する正確なコマンドをユーザーに渡す。そのあと、main と、develop を base にしていない open な PR の head すべてに、`git rev-list origin/develop --not origin/main` の commit が 1 つも含まれないことを確かめる。
+revert ではなく reset にする。revert は develop の commit を祖先に残す。その branch が main に届くと、git は develop の feature を merge 済みと見なし、それぞれの PR が入るときに落とす。force push が permission の層で拒否されたら、ユーザーが自分で実行する正確なコマンドを渡す。そのあと、main と、develop を base にしていない open な PR の head すべてに、`git rev-list origin/develop --not origin/main` の commit が 1 つも含まれないことを確かめる。
 
 ## 報告
 

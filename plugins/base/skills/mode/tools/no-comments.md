@@ -10,7 +10,7 @@ comment-reviewer の新しい目に従う。
 
 ## 手順
 
-1. Agent tool を `subagent_type: "base:comment-reviewer"` で起動する。kickoff は、入口の決まりどおり `worker.md` を読ませる行で始め、範囲を渡す。その agent の決まりは書き直さない。`base:comment-reviewer` が登録されていなければ、`general-purpose` の subagent に `agents/comment-reviewer.md` を読ませ、そのとおりに動くよう頼んで、範囲を渡す。
+1. `run_subagent` を profile `base:comment-reviewer` で起動する。kickoff は、入口の決まりどおり `worker.md` を読ませる行で始め、範囲を渡す。その agent の決まりは書き直さない。`base:comment-reviewer` が登録されていなければ（plugin の subagent は cloud の session にない）、profile `subagent_general` の subagent に `../../agents/comment-reviewer.md` を読ませ、そのとおりに動くよう頼んで、範囲を渡す。
 2. 報告と diff を検分する。次のものは退ける。アプリの code の書き換え、範囲の外への変更、例外に当たる comment の削除、理由を取り違えた `MUST KILL`、意図して残した code を有罪として扱う印。自分たちの code の驚きに付いた、形を直す印は、対応する対象のままにする。その comment は戻さない。残す判断が生き延びるのは、自分たちに変えられないものについての comment だという証明があるときだけ。範囲の中の lint と TypeScript の抑制に見落としがないかを調べる。正しさや安全を守る抑制は、対応する `MUST KILL` のままにする。削除を戻すのは、例外にそのまま当たり、範囲の中に証明があるときだけ。根拠の薄い `IMPORTANT` や `do not remove` の削除や保持を受け入れる前に、その symbol をたどるか、`tools/why.md` で経緯を読む。削除があいまいなら、戻さない。保持が反証されたか、まだあいまいなら、消す。ただし外の決まりについての `REVIEW` の保持は、誰かがその決まりを確かめるまで残し、未了として報告する。退けた報告は、変更を戻し、失敗の内容を名指しして 1 回だけやり直させる。やり直しも退けるなら、退けた指摘だけを戻して未了として報告し、受け入れた指摘で先へ進む。
 3. 受け入れた些細な印は、直接直す。死んだ経路を消す、引数を落とす、本物の API を使う。形を決める必要のある修正が 1 つでもあれば、受け入れた印の全体と周りの code に対して `tools/architect.md` を 1 回行う。sketch で止める。architect が形を決め、4 が実装する。
 4. 範囲の中で、root cause を直す最小の修正を実装する。名指しされた回避策はすべて取り除く。root cause が範囲の外にあるなら、範囲の中の最小の修正を入れ、残りを未了として報告する。`principles/fix-root-causes.md` と `principles/redesign-from-first-principles.md` は意図の導きにだけ使う。どちらも、囲いを広げることも、囲いの外の同じ問題を直すことも許さない。症状への guard を継ぎ足さない。

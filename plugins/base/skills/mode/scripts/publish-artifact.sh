@@ -28,9 +28,9 @@ set -euo pipefail
 # directly: the body ends in a comment that carries the hash of the input.
 
 readonly NAMES=(verification in-pictures ui-diff decisions review-verification)
-readonly ATTRIBUTION_BADGE='![Claude Code generated](https://img.shields.io/badge/Claude_Code-generated-8250df?style=flat-square)'
+readonly ATTRIBUTION_BADGE='![Devin generated](https://img.shields.io/badge/Devin-generated-8250df?style=flat-square)'
 # A page loads nothing from outside, so it draws the same chip itself.
-readonly ATTRIBUTION_CHIP='<p style="display:flex;margin:0 0 16px;font:11px/20px Verdana,Geneva,sans-serif;color:#fff"><span style="padding:0 6px;background:#555">Claude Code</span> <span style="padding:0 6px;background:#8250df">generated</span></p>'
+readonly ATTRIBUTION_CHIP='<p style="display:flex;margin:0 0 16px;font:11px/20px Verdana,Geneva,sans-serif;color:#fff"><span style="padding:0 6px;background:#555">Devin</span> <span style="padding:0 6px;background:#8250df">generated</span></p>'
 readonly MARK='publish-artifact:'
 
 usage() {
@@ -182,7 +182,7 @@ done
 
 [[ -z "${commit}" || "${commit}" =~ ^[0-9a-f]{40}$ ]] || refuse "the commit must be a full SHA: ${commit}"
 if [[ -z "${commit}" ]]; then
-  # REST, not `gh pr view`: a cloud thread is refused GraphQL.
+  # REST, not `gh pr view`: a token without GraphQL access can still read this.
   commit="$(gh api "${pull}" --jq .head.sha 2> /dev/null)" || cannot "the head of ${url} cannot be read"
 fi
 readonly commit
@@ -214,25 +214,14 @@ signed() {
   printf '%s\n\n<!-- %s %s -->\n' "${body}" "${MARK}" "${input_hash}"
 }
 
-# A cloud thread cannot use the extension and its uploads are refused, so a
-# text artifact goes through REST there.
-if [[ "${CLAUDE_CODE_REMOTE:-}" != true ]]; then
-  gh pr-artifact --help > /dev/null 2>&1 || cannot 'the gh pr-artifact extension is not installed'
-  # The body goes in on stdin, so the references resolve from the directory
-  # the command runs in.
-  record="$(cd -- "${body_dir}" && signed \
-    | gh pr-artifact publish "${url}" --name "${name}" --type "${type}" --commit "${commit}" \
-      --body-file - ${attach_flags[@]+"${attach_flags[@]}"})" \
-    || cannot "gh pr-artifact publish failed${record:+: ${record}}"
-  IFS=$'\x1f' read -r _ number _ _ reason <<< "${record//$'\t'/$'\x1f'}"
-  [[ "${number}" =~ ^[0-9]+$ && -z "${reason}" ]] || cannot "gh pr-artifact publish answered: ${record}"
-else
-  ((${#attachments[@]} == 0)) || cannot 'a cloud thread cannot upload attachments'
-  # --rawfile, not --arg: an HTML page is larger than one argument may be.
-  number="$(jq -n --rawfile body <(signed) --arg type "${type}" --arg commit "${commit}" \
-    '{body: $body, type: $type, commit_oid: $commit}' \
-    | gh api -X PUT "${pull}/artifacts/${name}" --input - --jq .number 2> /dev/null)" \
-    || cannot "PUT ${pull}/artifacts/${name} was refused"
-fi
+gh pr-artifact --help > /dev/null 2>&1 || cannot 'the gh pr-artifact extension is not installed'
+# The body goes in on stdin, so the references resolve from the directory the
+# command runs in.
+record="$(cd -- "${body_dir}" && signed \
+  | gh pr-artifact publish "${url}" --name "${name}" --type "${type}" --commit "${commit}" \
+    --body-file - ${attach_flags[@]+"${attach_flags[@]}"})" \
+  || cannot "gh pr-artifact publish failed${record:+: ${record}}"
+IFS=$'\x1f' read -r _ number _ _ reason <<< "${record//$'\t'/$'\x1f'}"
+[[ "${number}" =~ ^[0-9]+$ && -z "${reason}" ]] || cannot "gh pr-artifact publish answered: ${record}"
 
 printf '%s\t%s\t%s/artifacts/%s\n' "${status}" "${number}" "${url}" "${number}"

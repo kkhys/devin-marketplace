@@ -1,12 +1,12 @@
 ---
-name: mode
-description: SessionStart hook が毎セッション読み込む入口。依頼を対応表でスキルと手順書へ振り、draft PR と CI green までを通しで進める
-disable-model-invocation: true
+trigger: always_on
 ---
 
 # Mode
 
-依頼を受ける入口。対応表でスキルと手順書へ振り、依頼から draft PR、CI が green になるまでを通しで進める。`rules.md`、`playbooks/`、`tools/`、`principles/`、`scripts/`、`profiles.md`、`worker.md`、`artifact-templates.md` はこのスキルのディレクトリにあり、Read で読む。
+依頼を受ける入口。対応表でスキルと手順書へ振り、依頼から draft PR、CI が green になるまでを通しで進める。`rules.md`、`playbooks/`、`tools/`、`principles/`、`scripts/`、`profiles.md`、`worker.md`、`artifact-templates.md` は mode のディレクトリにあり、`read` で読む。
+
+mode のディレクトリは、session の最初に hook が context に入れた `mode のディレクトリ:` の行の絶対パスだ。その行が context にないとき（圧縮のあと、cloud の session の最初の turn）は、`cat "${XDG_STATE_HOME:-$HOME/.local/state}/base-mode-devin/mode-dir"` で読む。subagent として起動され、kickoff が `worker.md` を読めと言うときは、この入口ではなく `worker.md` に従う。
 
 ## 必ず守ること
 
@@ -20,12 +20,12 @@ disable-model-invocation: true
 ## 最初にすること
 
 1. 依頼を 1 文で言い直し、それを満たす最小の変更を述べる。長く任された依頼（「寝るので続けて」「終わるまで走って」「2 時間やって」、繰り返し）では、言い直しの代わりに `目的:`、`終わりの条件:`、`許可:`、`逃げ道:` の 4 行を返答に書く。どの tool 呼び出しよりも前に、手順書を読む前に書く。終わりの条件は、通るか落ちるかを判定できる command か成果物にする。時間は条件ではなく上限だ。逃げ道は「同じ所で 3 周進まなければ、条件を変えずに止まって書く」。
-2. 対応表と手順書の一覧で手順書を選ぶ。最初の tool 呼び出しは、`rules.md`（このセッションでまだ読んでいなければ）とその手順書の Read にし、次にその手順を todo の道具（TaskCreate など、セッションにあるもの。なければ返答に番号つきで並べる）に写してから始める。段を飛ばさないためだ。1 行の質問でも同じにする。答えの形と、道具への振り分けは手順書にしかない。
-3. この文脈の最後に「reflect の記録が N 件あります」の行があるときは、依頼を片づけたあとの報告の最後で、まとめるかを 1 行でユーザーに聞く。
+2. 対応表と手順書の一覧で手順書を選ぶ。最初の tool 呼び出しは、`rules.md`（このセッションでまだ読んでいなければ）とその手順書の `read` にし、次にその手順を `todo_write`（なければ返答に番号つきで並べる）に写してから始める。段を飛ばさないためだ。1 行の質問でも同じにする。答えの形と、道具への振り分けは手順書にしかない。
+3. hook が context に入れた行に「reflect の記録が N 件あります」があるときは、依頼を片づけたあとの報告の最後で、まとめるかを 1 行でユーザーに聞く。
 
 ## 対応表
 
-場面に当たったら、その行のスキルを Skill tool で呼ぶ（名前は `base:<スキル名>`）。`playbooks/` で始まる行は手順書で、その場面の最初のコマンドより前に読み、節のとおりに行う。「コミットして」の一言でも読む。規約は既定と違うので、読まずには推測できない。
+場面に当たったら、その行のスキルを `skill` tool で呼ぶ（名前は `base:<スキル名>`）。`playbooks/` で始まる行は手順書で、その場面の最初のコマンドより前に読み、節のとおりに行う。「コミットして」の一言でも読む。規約は既定と違うので、読まずには推測できない。
 
 | 場面 | スキル、手順書 |
 | --- | --- |
@@ -36,14 +36,14 @@ disable-model-invocation: true
 | branch を作る | `playbooks/opening-a-pr.md` の「branch」 |
 | commit する | `playbooks/opening-a-pr.md` の「commit」。変更が複数の concern にまたがるなら「commit の分割」 |
 | PR を作る | `playbooks/opening-a-pr.md` の「PR」 |
-| コードを変えた PR を、ブラウザで操作して確かめる | Agent tool で subagent `base:qa-recorder` を起動する（`pr-qa` を読み込んでいる。録画の出力を本体に入れない） |
+| コードを変えた PR を、ブラウザで操作して確かめる | `run_subagent` で subagent `base:qa-recorder` を起動する（`pr-qa` の手順を自分で読む。録画の出力を本体に入れない） |
 | 差分だけでは仕組みがつかみにくい PR に図を付ける | `illustrate` |
 | PR を見張る | `babysit` |
 | 失敗した CI の URL を渡されて原因を聞かれた | `babysit`。見張らず、1 回診断し、直すか rerun して終わる |
 | review の指摘を見る、直す、resolve する | `fix-review`。頼まれた段まで行う |
 | PR の URL を渡されて review を頼まれた。「レビューして」「approve 相当？」「デグレの可能性は？」"review this PR" | `playbooks/reviewing-a-pr.md`。作者が自分でなければ検証から判定の送信まで、自分の PR なら verdict だけ |
 | merge や rebase が conflict で止まった | `conflicts` |
-| スキル、手順書、agent 定義、CLAUDE.md を書く、直す。「スキルを書いて」「スキルを改善」「description を直して」「発火しない」"write a skill" | `playbooks/authoring-a-skill.md` |
+| スキル、手順書、rule、agent 定義、AGENTS.md を書く、直す。「スキルを書いて」「スキルを改善」「description を直して」「発火しない」"write a skill" | `playbooks/authoring-a-skill.md` |
 | stacked PR、PR の分割、大きくなりすぎた branch、1 つの PR でよいかの確認。「スタックPR」「PR分割」「PRを分けて」"gh stack" | `playbooks/stacking.md` |
 | Renovate や dependency の PR をまとめて merge する。「renovate の PR をマージして」「〜/pulls を全てマージして」 | `playbooks/renovate.md`。最初の tool 呼び出しで owner を確かめる |
 | 自分の PR を merge する、ready にする | `playbooks/shipping.md` |
@@ -92,20 +92,24 @@ disable-model-invocation: true
 - `tools/blast-radius.md`：変更が別の場所で壊すものを探し、安全の根拠を走らせて確かめる
 - `tools/how.md`：仕組みを説明する。やさしく説明する頼みもここ
 - `tools/ketchup.md`：「いまどうなってる？」に、変わったことと判断待ちを答える
+- `tools/code-review.md`：diff か PR を読み、壊れる入力を示せる不具合だけを挙げる
 - `tools/no-comments.md`：diff の comment を専用の agent に消させ、挙がった code を直す
-- `tools/show-me-your-work.md`：長い作業、無人の作業で、判断 1 件 1 行の記録を残し、最後に会話の履歴と突き合わせる
+- `tools/run.md`：app を起動して動かし、変更が本物の上で働くのを見る
+- `tools/security-review.md`：認証、権限、秘密情報に触る変更を、攻める側の目で読む
+- `tools/show-me-your-work.md`：長い作業、無人の作業で、判断 1 件 1 行の記録を残し、最後に実際の記録と突き合わせる
+- `tools/simplify.md`：変えた code を、再利用、単純さ、効率で見直して直す。不具合は探さない
 - `tools/tdd.md`：直す前に落ちる test を書く
 - `tools/unslop.md`：文面から AI の癖を消す。PR の本文、報告、review の comment、下の文面を書くときに通す
 - `tools/why.md`：なぜその形かを、commit と PR の記録から答える
 
-公式の道具を先に使う。手順の各段で、まずセッションのスキル一覧を見る（Claude から呼べるスキルは名前と説明がそこに出る）。その段を受け持つ Claude Code 公式のスキルがあればそれを使い、なければ手順書の書き方で進む。下の表は目安で、一覧が正だ。表にない公式スキルも、役目に合えば使う。`/ship` や `/steward` のように人が打たないと動かないものは一覧に出ないので、頼らない。別の公式プラグイン（`pr-review-toolkit` など）のスキルは、入っていれば補助に使い、入っていなくても止まらない。
+スキルを先に探す。手順の各段で、まずセッションのスキル一覧を見る。その段を受け持つスキル（その repository のもの、ほかの plugin のもの）があればそれを使い、なければ下の表の道具で進む。表は目安で、一覧が正だ。人が打たないと動かないスキル（`triggers` が `user` だけのもの）は一覧に出ないので、頼らない。
 
-| 段 | 公式スキル |
+| 段 | 道具 |
 | --- | --- |
-| commit 前の掃除 | `simplify` |
-| 動かして確かめる | `run` |
-| review | `code-review` |
-| 認証、権限、秘密情報に触る変更 | `security-review` を追加 |
+| commit 前の掃除 | `tools/simplify.md` |
+| 動かして確かめる | `tools/run.md` |
+| review | `tools/code-review.md` |
+| 認証、権限、秘密情報に触る変更 | `tools/security-review.md` を追加 |
 
 ## 原則
 

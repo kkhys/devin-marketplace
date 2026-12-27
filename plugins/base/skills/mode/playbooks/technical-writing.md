@@ -1,6 +1,6 @@
 # Technical writing と no-prose
 
-2 節ある。「書く」は、docs、RFC、README、PR の本文、commit message を書くときと review するときに読む。「文を減らす」は、agent 向けの文書（CLAUDE.md、AGENTS.md、スキル、rules）を点検して減らすよう頼まれたときに読む。スキルを新しく書くのは `playbooks/authoring-a-skill.md` だ。パスはどれも入口のスキルのディレクトリから。
+2 節ある。「書く」は、docs、RFC、README、PR の本文、commit message を書くときと review するときに読む。「文を減らす」は、agent 向けの文書（CLAUDE.md、AGENTS.md、スキル、rules）を点検して減らすよう頼まれたときに読む。スキルを新しく書くのは `playbooks/authoring-a-skill.md` だ。パスはどれも mode のディレクトリから。
 
 ## 書く
 
@@ -39,7 +39,7 @@
 
 止まる線：force-push、merge conflict の解消、データの削除、repository の外の人への連絡、product や設計の判断は、依頼が名指ししていない限り、止まってユーザーに聞く。merge と、draft から ready への切り替えは、owner が kkhys の repository では `playbooks/shipping.md` の条件で行い、ほかの repository では止まる。owner で変わることは `profiles.md` の行で決める。PR は `playbooks/opening-a-pr.md` の規約で draft にする。
 
-1. 棚卸しして分類する。範囲の agent 向けのファイルをすべて並べる：`AGENTS.md`、`CLAUDE.md`、`.claude/rules/**`、`.claude/skills/**`、設計や仕様の文書。2 ファイル以上の点検では、編集の前後のファイルごとの byte 数と合計を記録する。ファイル単位ではなく、主張 1 つずつを、code や型の言い直し、機械で強制できる、減らせない判断、のどれかに分ける。
+1. 棚卸しして分類する。範囲の agent 向けのファイルをすべて並べる：`AGENTS.md`、`CLAUDE.md`、`.devin/rules/**`、`.claude/rules/**`、`.devin/skills/**`、`.agents/skills/**`、`.claude/skills/**`、設計や仕様の文書。2 ファイル以上の点検では、編集の前後のファイルごとの byte 数と合計を記録する。ファイル単位ではなく、主張 1 つずつを、code や型の言い直し、機械で強制できる、減らせない判断、のどれかに分ける。
 2. 先に強制し、死んだ文を消す（`principles/encode-lessons-in-structure.md`）。
    - code、型、package の scripts、既存の linter や compiler がすでに強制している決まりを言い直しているだけの主張は消す。
    - 残りの、機械で強制できる主張は、型、型のある API、error が代わりを名指しする lint、test に替える。新しい check が本物の違反で落ちることを確かめてから、替えた文を完全に消す。check の横に同じ文を残さない。

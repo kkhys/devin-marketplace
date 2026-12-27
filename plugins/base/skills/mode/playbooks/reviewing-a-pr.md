@@ -2,7 +2,7 @@
 
 PR の URL を渡されて review を頼まれたときの手順。作者が自分でなければ、読む、動かして確かめる、証拠を作る、PENDING の review を作る、条件を満たせば判定を送信する、までを通しで行う。自分の PR なら、verdict block を出して終わる。判断が要るものだけユーザーに聞く。
 
-review はあなたのもの。ただし相手の code はあなたのものではない。相手の branch に push しない。code を直さない。パスはどれも入口のスキルのディレクトリから。
+review はあなたのもの。ただし相手の code はあなたのものではない。相手の branch に push しない。code を直さない。パスはどれも mode のディレクトリから。
 
 ## 止める線
 
@@ -15,21 +15,21 @@ review はあなたのもの。ただし相手の code はあなたのもので�
 
 1. 読む。
    - `gh pr view <url> --json number,title,body,author,labels,baseRefName,headRefName,headRefOid,reviewRequests` と `gh api user --jq .login`（自分の login）を取る。作者が自分なら、「対象」で一連を集め、3 を行い、「review の決まり」で確かめた指摘から「verdict block」を出して終わる。2 と 4 から先は行わない。GitHub への投稿は、ユーザーが求めたときだけ `base:post-review` で行う。
-   - この手順で review をすでに送ったかを読む（9 の `reviews` の command）。数えるのは、本文が Claude Code のバッジか `[from Claude Code]` で始まる送信済みの review だけだ。ユーザーが画面から返信した comment も、GitHub は同じ login の review として記録する。その review の `commit_id` が今の `headRefOid` と同じなら、review をやり直さず、送り直さず、その review の URL（`html_url`）と判定を報告して終わる。head が進んでいれば「2 回目以降の review」の節で進める。
+   - この手順で review をすでに送ったかを読む（9 の `reviews` の command）。数えるのは、本文が Devin か Claude Code のバッジ、または `[from Devin]` か `[from Claude Code]` で始まる送信済みの review だけだ（同じ PR を Claude Code で review していたら、それも数える）。ユーザーが画面から返信した comment も、GitHub は同じ login の review として記録する。その review の `commit_id` が今の `headRefOid` と同じなら、review をやり直さず、送り直さず、その review の URL（`html_url`）と判定を報告して終わる。head が進んでいれば「2 回目以降の review」の節で進める。
    - 下の「対象」で stack の一連を集める。「review の決まり」（diff の先を読む、case のある指摘だけを残す）は 3 と 5 で使う。verdict block は 7 まで出さない。
    - 本文に issue やチケットの URL があり、このセッションにその接続（Notion など）があれば、それで仕様を読む。読めなければ「仕様は未確認」と書いて進む。
 2. PR の head を別の worktree に取り出す。`git worktree add --detach <dir> origin/<base>` のあと、その中で `gh pr checkout <number>` を実行する。今のディレクトリがその repository の clone でなければ、先に `gh repo clone <owner>/<repo> <一時ディレクトリ>` で取ってくる。以後の読む、動かす、script の実行は、すべてこの worktree で行う。取り出した commit（`git rev-parse HEAD`）を控える。これが「検証した commit」だ。PR の code を動かしてよいのは、head の branch がその repository の中にあるときだけだ（`gh pr view <url> --json isCrossRepository` が `false`）。そこへ push できるのは、書き込み権限のある人と bot だけだからだ。fork からの PR は、テストも app も動かさず、読むだけで確かめる。そのときは 9 の「検証を実行できなかった」に当たるので、PENDING で止まって聞く。
-3. `code-review` スキルを Skill tool で、PR 番号を対象に呼ぶ。stack は `--stack` を付ける。別の repository の PR なら、その clone の中で呼ぶ。深さは PR の大きさと危なさで選ぶ：50 行未満は `low`、ふつうは `medium`、危ない変更（`playbooks/review-panel.md` の表の最後の行）か 400 行超は `high`。`max` と `ultra` は使わない。`--comment` と `--fix` は付けない。`code-review` が一覧になければ、自分で `gh pr diff` を読む。`pr-review-toolkit` が入っていれば、エラー処理の変更に `silent-failure-hunter`、テストの変更に `pr-test-analyzer` を補助に出してよい。review の指摘は verdict block の材料で、二重には出力しない。
-4. `playbooks/review-panel.md` を読み、その表で選んだ相手にも読ませる。PR のラベルや本文から、作成に使われたエージェントが分かるときは、それと違う系統のモデルに読ませる。Claude が作った PR なら、外部の CLI に送ってよい repository では、表が「頼まない」でも外部の CLI を 1 つ足す。
-5. 集まった指摘を 1 つずつ確かめる。該当の行を読み直し、動かせるものは worktree でテストか `run` スキルを使って再現する。指摘は 2 つに分けて持つ：実行で証明できたものと、行を読んで確かめただけのもの。再現できなかったものは「再現手順は未確認」と書く。手順を作り上げない。違っていた指摘は捨てる。
+3. `tools/code-review.md` を、PR 番号を対象に行う。stack は層ごとに行う。別の repository の PR なら、その clone の中で行う。深さは PR の大きさと危なさで選ぶ：50 行未満は `low`、ふつうは `medium`、危ない変更（`playbooks/review-panel.md` の表の最後の行）か 400 行超は `high`。review の指摘は verdict block の材料で、二重には出力しない。
+4. `playbooks/review-panel.md` を読み、その表で選んだ相手にも読ませる。PR のラベルや本文から、作成に使われたエージェントが分かるときは、それと違う系統のモデルに読ませる。Devin が作った PR なら、外部の CLI に送ってよい repository では、表が「頼まない」でも外部の CLI を 1 つ足す。
+5. 集まった指摘を 1 つずつ確かめる。該当の行を読み直し、動かせるものは worktree でテストか `tools/run.md` で再現する。指摘は 2 つに分けて持つ：実行で証明できたものと、行を読んで確かめただけのもの。再現できなかったものは「再現手順は未確認」と書く。手順を作り上げない。違っていた指摘は捨てる。
 6. 証拠を作る。判定は PR 全体に出すので、検証は 2 の commit で実際に実行する。
    - approve 相当に見えるなら、review の観点からテストケースを作って実行する。要修正なら、指摘を再現する。
    - 仕様と合っているかを、PR の本文とチケットから確かめる。
-   - 画面の変更は録画する。Agent tool を `subagent_type: "base:qa-recorder"` で起動する。kickoff は、`worker.md` を読ませる行、PR の URL、`--review`、2 の commit、`<入口のスキルのディレクトリ>/../pr-qa` の絶対パス。subagent は録画をアーティファクト `review-verification` に置き、ケースごとの合否と、その number と URL だけを返す。review には触らない。
-   - 画面の変更でなければ、実行した command と結果を `artifact-templates.md` の型でファイルに書き、`bash <入口のスキルのディレクトリ>/scripts/publish-artifact.sh <PR の URL> review-verification <file> --commit <2 の commit>` で出す。
+   - 画面の変更は録画する。`run_subagent` を profile `base:qa-recorder` で起動する。kickoff は、`worker.md` を読ませる行、PR の URL、`--review`、2 の commit、`<mode のディレクトリ>/../pr-qa` の絶対パス。subagent は録画をアーティファクト `review-verification` に置き、ケースごとの合否と、その number と URL だけを返す。review には触らない。
+   - 画面の変更でなければ、実行した command と結果を `artifact-templates.md` の型でファイルに書き、`bash <mode のディレクトリ>/scripts/publish-artifact.sh <PR の URL> review-verification <file> --commit <2 の commit>` で出す。
    - どちらも、返った URL を 8 の本文の `Evidence` に置く。置けなかったとき（script が 2 で終わった、subagent が `BLOCKED: publish` を返した）は、`playbooks/review-format.md` の「証拠の置き場」の、アーティファクトが使えないときの形にする。
 7. 下の「verdict block」を書く。この block は最後の報告にもそのまま載せる。bot が起動した session では、最後の message しか人に届かない。
-8. PENDING の review を作る。自分の PENDING の review がこの PR にすでにあれば（9 の `reviews` の読み方で分かる）、先に片づける。本文に Claude Code の判定のバッジ（`approved`、`needs fix`、`commented`）があるものは前回のこの手順の残りなので、`gh api --method DELETE repos/<owner>/<repo>/pulls/<number>/reviews/<id>` で消し、消したことを報告に書く。判定のバッジのないものはユーザーが書きかけた下書きなので、触らずに止まって聞く。`generated` のバッジだけがあるものもそうだ。pr-qa が、ユーザーの下書きに `## Manual QA` を足しただけのものだ。`playbooks/review-format.md` を読んで文面を作り、Skill tool で `base:post-review` を呼んで投稿する。本文に判定と確かめた範囲、指摘は行ごとの comment。録画をアーティファクトに置けなかったときだけ、このあとで `bash <入口のスキルのディレクトリ>/../pr-qa/scripts/place-qa-review.sh` で、review の本文に録画を置く。順番は変えられない。GitHub は 1 人に PENDING の review を PR ごとに 1 つしか許さず、投稿の script は新しく作るからだ。
+8. PENDING の review を作る。自分の PENDING の review がこの PR にすでにあれば（9 の `reviews` の読み方で分かる）、先に片づける。本文に Devin の判定のバッジ（`approved`、`needs fix`、`commented`）があるものは前回のこの手順の残りなので、`gh api --method DELETE repos/<owner>/<repo>/pulls/<number>/reviews/<id>` で消し、消したことを報告に書く。判定のバッジのないものはユーザーが書きかけた下書きなので、触らずに止まって聞く。`generated` のバッジだけがあるものもそうだ。pr-qa が、ユーザーの下書きに `## Manual QA` を足しただけのものだ。`playbooks/review-format.md` を読んで文面を作り、`skill` tool で `base:post-review` を呼んで投稿する。本文に判定と確かめた範囲、指摘は行ごとの comment。録画をアーティファクトに置けなかったときだけ、このあとで `bash <mode のディレクトリ>/../pr-qa/scripts/place-qa-review.sh` で、review の本文に録画を置く。順番は変えられない。GitHub は 1 人に PENDING の review を PR ごとに 1 つしか許さず、投稿の script は新しく作るからだ。
 9. 送信するかを決める（次の節）。
 10. worktree を消す（`git worktree remove <dir>`）。2 で clone したなら、それも消す。
 
@@ -88,7 +88,7 @@ gh api --method POST repos/<owner>/<repo>/pulls/<number>/reviews/<review id>/eve
 
 自分の送信済みの review がすでにある PR では、次のように変える。
 
-- `code-review` は PR 全体にもう一度かける。1 回目の見落としと、新しい差分と変わっていない code のかみ合わせを拾うためだ。それとは別に、前回 review した commit から今の head までの差分を重点的に読む。前回の commit は、自分の最後の review の `commit_id` から取る（上の `reviews` の応答にある）。rebase されていたら `git range-diff` で比べる。差分が触る呼び出し元とテストは読む。
+- `tools/code-review.md` は PR 全体にもう一度かける。1 回目の見落としと、新しい差分と変わっていない code のかみ合わせを拾うためだ。それとは別に、前回 review した commit から今の head までの差分を重点的に読む。前回の commit は、自分の最後の review の `commit_id` から取る（上の `reviews` の応答にある）。rebase されていたら `git range-diff` で比べる。差分が触る呼び出し元とテストは読む。
 - 前回の指摘を 1 つずつ、同じ再現の手順で確かめ直す。直ったもの、直っていないもの、直し方が別の問題を生んだもの、に分けて書く。
 - 前回から変わっていない部分に、新しい指摘を足さない。例外は、実行で再現できる bug を見つけたときだけで、前回見落としたことを書く。
 - 検証（テスト、動作の確認、必要なら録画）は今の head でやり直す。証拠は同じ名前で出し直す。

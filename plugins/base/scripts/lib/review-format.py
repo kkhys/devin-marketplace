@@ -12,7 +12,7 @@ nothing.
 
 Prints the payload with every body normalized and a `badged` flag: on a review
 when the summary carries a badge line outside its folds and every comment opens
-with one, on each reply when it opens with a Claude Code badge. A badge names
+with one, on each reply when it opens with a Devin badge. A badge names
 the agent behind the text, so the caller may leave out its own attribution
 marker for a badged body.
 """
@@ -54,10 +54,10 @@ MAX_COMMENTS = {"question": 2, "optional": 1}
 # pattern is what is_agent_reply in unresolved-threads.jq looks for, so a reply
 # under any other name keeps the marker and is still recognized as answered.
 REPLY_SIGNATURE = re.compile(
-    r"^!\[[^\]]*\]\(https://img\.shields\.io/badge/Claude_Code-(fixed|no_change|deferred|question)-"
+    r"^!\[[^\]]*\]\(https://img\.shields\.io/badge/Devin-(fixed|no_change|deferred|question)-"
 )
-# Badges on one line: Claude Code, then Codex, then the rest by name.
-BADGE_ORDER = {"Claude Code": 0, "Codex": 1}
+# Badges on one line: Devin, then Codex, then the rest by name.
+BADGE_ORDER = {"Devin": 0, "Codex": 1}
 
 BLANK_BEFORE = {"badge", "heading", "details", "details-start", "details-end", "fold"}
 BLANK_AFTER = {"badge", "aside", "heading", "details", "summary", "details-end", "fold"}
@@ -65,7 +65,7 @@ FOLD_ROLES = {"details", "details-start", "summary", "details-end", "fold"}
 
 
 def badge_parts(path):
-    """`Claude_Code-needs_fix-d73a49` -> (`Claude Code`, `needs fix`); Nones when not name-verdict-color."""
+    """`Devin-needs_fix-d73a49` -> (`Devin`, `needs fix`); Nones when not name-verdict-color."""
     parts = path.replace("--", "\0").split("-")
     if len(parts) != 3:
         return None, None

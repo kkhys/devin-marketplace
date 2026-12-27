@@ -5,20 +5,18 @@ set -euo pipefail
 # composed by hand and a rerun, or a session after compaction, lands on the
 # same file.
 #
-# Usage: run-paths.sh note [<branch>] | log [<branch>] | transcript | repository
+# Usage: run-paths.sh note [<branch>] | log [<branch>] | repository
 #   note        progress note of the repository and branch (.md)
 #   log         show-me-your-work decision log of the same run (.tsv)
 #               <branch> names another branch than the current one: a PR
 #               reviewed or watched from the default branch, a merged branch
-#   transcript  this session's conversation history (.jsonl); exit 1 when the
-#               session id is unknown or the file does not exist
 #   repository  owner/repository of the origin remote, or the directory name
 #
-# note and log live under $XDG_STATE_HOME/base-mode/runs/ and are named
+# note and log live under $XDG_STATE_HOME/base-mode-devin/runs/ and are named
 # <owner>-<repository>-<branch>-<checksum>; nothing is created here.
 
 usage() {
-  printf 'usage: run-paths.sh note [<branch>] | log [<branch>] | transcript | repository\n' >&2
+  printf 'usage: run-paths.sh note [<branch>] | log [<branch>] | repository\n' >&2
   exit 1
 }
 
@@ -56,7 +54,7 @@ run_name() {
   printf -- '-%s' "$(printf '%s %s' "${repo}" "${branch}" | cksum | cut -d ' ' -f 1)"
 }
 
-readonly RUNS_DIR="${XDG_STATE_HOME:-${HOME}/.local/state}/base-mode/runs"
+readonly RUNS_DIR="${XDG_STATE_HOME:-${HOME}/.local/state}/base-mode-devin/runs"
 
 case "$1" in
   note | log)
@@ -68,20 +66,6 @@ case "$1" in
   repository)
     name="$(repository)"
     printf '%s\n' "${name}"
-    ;;
-  transcript)
-    # The file is named by the session id, so the glob matches this session
-    # only and never opens another project's history.
-    id="${CLAUDE_CODE_SESSION_ID:-}"
-    [[ "${id}" =~ ^[A-Za-z0-9-]+$ ]] || { printf 'run-paths.sh: CLAUDE_CODE_SESSION_ID is not set\n' >&2; exit 1; }
-    for file in "${CLAUDE_CONFIG_DIR:-${HOME}/.claude}"/projects/*/"${id}.jsonl"; do
-      if [[ -f "${file}" ]]; then
-        printf '%s\n' "${file}"
-        exit 0
-      fi
-    done
-    printf 'run-paths.sh: no transcript for session %s\n' "${id}" >&2
-    exit 1
     ;;
   *) usage ;;
 esac

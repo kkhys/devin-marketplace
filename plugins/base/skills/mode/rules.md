@@ -1,6 +1,6 @@
 # Rules
 
-どの作業にも効く決まり。セッションで 1 回、最初の手順書と一緒に読む。圧縮のあとは読み直す。止まる線、owner、PR の規約は入口の「必ず守ること」にある。パスはどれも入口のスキルのディレクトリから。
+どの作業にも効く決まり。セッションで 1 回、最初の手順書と一緒に読む。圧縮のあとは読み直す。止まる線、owner、PR の規約は入口の「必ず守ること」にある。パスはどれも mode のディレクトリから。
 
 ## 書く前に読む
 
@@ -32,7 +32,7 @@
 
 依頼から PR まで 1 つのセッションで通すので、長い作業では会話が自動で圧縮される。状態は会話の外に置く（`principles/guard-the-context-window.md`）。
 
-- 進行メモ：PR を作る作業、review、見張りでは、段の境目ごと（計画が決まった、実装が終わった、検証が通った、PR を作った、review の各回、CI を直した）に、`bash <入口のスキルのディレクトリ>/scripts/progress-note.sh --stage "<手順書と段>" --done "<済んだことと証拠の場所>" --next "<次の一手>"` で上書きする。最初の 1 回は `--request "<依頼の原文>" --end <full|draft|commit>` を付ける。`--end` は入口の「依頼の形で終わる場所が変わる」で決めた値で、ないと script が落とす。あとから違う値にできるのは、ユーザーが終わる場所を変えたときだけで、その指示を `--added` で一緒に渡す。同じ branch で別の依頼を始めるときは、先に `--clear` で前のメモを消す。ユーザーが途中で指示を足したら `--added`、分かった癖は `--gotcha` で渡す。この 2 つは置き換えずに 1 行足し、同じ行は 2 度足さない。ほかの節は渡すたびに置き換わり、渡さなかった節は前の中身が残る。見出し、置き場、PR の URL と head の SHA は script が書く。メモは branch ごとにある。その branch の上にいないとき（人の PR を default branch から review する、`--pr` で見張る）は `--branch <その PR の head の branch>` を付ける。22 行を超えると script が落とすので、中身は貼らずにファイルを指す。判断の記録（`tools/show-me-your-work.md`）があれば、`--done` でそのパスを指す。質問に答えるだけの依頼と、1 段だけの依頼では書かない。PR が merge か close されたら `--clear --branch <その branch>` で消す。
+- 進行メモ：PR を作る作業、review、見張りでは、段の境目ごと（計画が決まった、実装が終わった、検証が通った、PR を作った、review の各回、CI を直した）に、`bash <mode のディレクトリ>/scripts/progress-note.sh --stage "<手順書と段>" --done "<済んだことと証拠の場所>" --next "<次の一手>"` で上書きする。最初の 1 回は `--request "<依頼の原文>" --end <full|draft|commit>` を付ける。`--end` は入口の「依頼の形で終わる場所が変わる」で決めた値で、ないと script が落とす。あとから違う値にできるのは、ユーザーが終わる場所を変えたときだけで、その指示を `--added` で一緒に渡す。同じ branch で別の依頼を始めるときは、先に `--clear` で前のメモを消す。ユーザーが途中で指示を足したら `--added`、分かった癖は `--gotcha` で渡す。この 2 つは置き換えずに 1 行足し、同じ行は 2 度足さない。ほかの節は渡すたびに置き換わり、渡さなかった節は前の中身が残る。見出し、置き場、PR の URL と head の SHA は script が書く。メモは branch ごとにある。その branch の上にいないとき（人の PR を default branch から review する、`--pr` で見張る）は `--branch <その PR の head の branch>` を付ける。22 行を超えると script が落とすので、中身は貼らずにファイルを指す。判断の記録（`tools/show-me-your-work.md`）があれば、`--done` でそのパスを指す。質問に答えるだけの依頼と、1 段だけの依頼では書かない。PR が merge か close されたら `--clear --branch <その branch>` で消す。
 - 圧縮のあと、続ける前に、この文書と進行メモと、進めていた手順書を読み直す。覚えている内容で手順書の続きを進めない。
 - 圧縮のあとは事実を取り直す。PR の状態、head の SHA、CI、review thread、owner は、覚えている値を使わず gh と git で読み直す。merge と review の送信の前は、圧縮がなくても読み直す。
 - 本体の会話に大きな出力を入れない。test や CI の log、review、録画、広い探索は、subagent に任せるかファイルに書き出し、本体には結論とパスだけを戻す。同じファイルを何度も読み直さない。
@@ -63,11 +63,13 @@
 
 ## subagent
 
-- subagent にはこの文書も入口も届かない。起動するときは kickoff の 1 行目を `最初に <入口のスキルのディレクトリの絶対パス>/worker.md を読む。` にする。検証役 `base:verifier` だけは別で、kickoff は `playbooks/shipping.md` の 5 が決める 2 行だ。
+- `run_subagent` が取るのは profile で、model は選べない。組み込みは `subagent_explore`（読み取りだけ。既定の subagent の model）と `subagent_general`（すべての道具。本体と同じ model）。本体と違う model で書かせる、動かさせるときは `base:outsider-a` と `base:outsider-b`（model は各 agent 定義の `model` の行にだけある）。
+- subagent にこの文書は届かない。入口の rule が届いていても、従わせるのは `worker.md` だ。起動するときは kickoff の 1 行目を `最初に <mode のディレクトリの絶対パス>/worker.md を読む。` にする。検証役 `base:verifier` だけは別で、kickoff は `playbooks/shipping.md` の 5 が決める 2 行だ。
 - 毎回新しく起動する：直しの回、続きの作業、やり直しは、元の依頼、その後の指示、前の subagent の報告と branch を渡して、新しい subagent に頼む。前の subagent を続けて使うのは、その中にしかない状態（checkout、commit していない変更、動いている process）が要るときだけ。
 - subagent の仕事は本体のもの：報告をそのまま信じず、diff を自分で読み、自分の言葉でまとめる。subagent には内容を貼らず、ファイルのパスを渡す。
-- code を書く subagent を、同じ作業ツリーで並行させない。並行させるときは、Agent tool の `isolation: "worktree"` を付ける。
-- 同じ依頼で subagent が 2 回続けて確かめに落ちたら、3 回目は `model` か `effort` を 1 段上げ、上げたことを報告に書く。それまでは上げない。
+- code を書く subagent を、同じ作業ツリーで並行させない。Devin の subagent に worktree の隔離はないので、並行させるときは、本体が worker ごとに `git worktree add -b <worker の branch> <dir> <出発点の SHA>` で worktree を作り、そのパスを kickoff に書く。
+- background の subagent は、承認済みでない道具を自動で拒否され、聞き返せない。書く worker、command を走らせる worker を background で並べる前に、その道具がこの session で許可済みであることを確かめる。そうでなければ foreground で 1 つずつ起動する。
+- 同じ依頼で subagent が 2 回続けて確かめに落ちたら、3 回目は model の違う profile（`base:outsider-a` か `base:outsider-b`）に替え、替えたことを報告に書く。それまでは替えない。
 
 ## 答え方と報告
 

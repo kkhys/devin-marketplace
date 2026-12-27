@@ -2,7 +2,7 @@
 
 変更を、それを書いていない別のモデルに壊させる。指摘が残るのは、実行がそれを証明したときだけだ。指摘は報告する。直さない。
 
-自分の変更（`playbooks/opening-a-pr.md` の「PR のあと」）と、頼まれた PR（`playbooks/reviewing-a-pr.md`）の両方から呼ばれる。パスはどれも入口のスキルのディレクトリから。
+自分の変更（`playbooks/opening-a-pr.md` の「PR のあと」）と、頼まれた PR（`playbooks/reviewing-a-pr.md`）の両方から呼ばれる。パスはどれも mode のディレクトリから。
 
 ## 1. 範囲と意図を決める
 
@@ -16,8 +16,8 @@
 | --- | --- | --- |
 | 文書だけ、文言だけ | 誰にも頼まない | 誰にも頼まない |
 | 50 行未満 | 誰にも頼まない | 誰にも頼まない |
-| ふつうの変更 | 誰にも頼まない（呼び出し元の `code-review` 1 回で足りる） | 外部の CLI を 1 つ。Codex、なければ Cursor。推論の強さは中 |
-| 危ない変更（認証、お金、DB の migration、並行処理、公開 API、データの削除）か、400 行を超える変更 | Claude の subagent を 2 つ、モデルを変えて | Codex と Cursor の両方を並行で。Codex の推論の強さは高。Cursor は Gemini 系のモデルで、同じ依頼を 2 回（worktree は別）。回ごとに見つける不具合が違うので、指摘を合わせる |
+| ふつうの変更 | 誰にも頼まない（呼び出し元の `tools/code-review.md` 1 回で足りる） | 外部の CLI を 1 つ。Codex、なければ Cursor。推論の強さは中 |
+| 危ない変更（認証、お金、DB の migration、並行処理、公開 API、データの削除）か、400 行を超える変更 | subagent を 2 つ、モデルを変えて（`base:outsider-a` と `base:outsider-b`） | Codex と Cursor の両方を並行で。Codex の推論の強さは高。Cursor は Gemini 系のモデルで、同じ依頼を 2 回（worktree は別）。回ごとに見つける不具合が違うので、指摘を合わせる |
 
 危ない変更は行数より先に見る。10 行でも認証に触れば最後の行だ。
 
@@ -25,7 +25,7 @@
 
 ## 3. 依頼文を書く
 
-依頼文はファイルに書く。Codex と Claude の subagent には下の 1 つ目を、Gemini には 2 つ目を渡す。中身は型にあるものだけにする。会話の内容、ユーザーの名前、e-mail は入れない。意図は相手が commit から読む。
+依頼文はファイルに書く。Codex と subagent には下の 1 つ目を、Gemini には 2 つ目を渡す。中身は型にあるものだけにする。会話の内容、ユーザーの名前、e-mail は入れない。意図は相手が commit から読む。
 
 ```
 この repository の <base>..<head> の変更を review する。意図は git log <base>..<head> から読む。
@@ -38,7 +38,7 @@
 ファイルを書き換えない。commit しない。push しない。再現は、ファイルを書かずに走る command で示す。
 ```
 
-Gemini 用。`<…>` は、その repository の CLAUDE.md と既存のテストから埋める。diff は先にファイルへ書き出しておく（`git diff <base>..<head>`）。
+Gemini 用。`<…>` は、その repository の AGENTS.md か CLAUDE.md と既存のテストから埋める。diff は先にファイルへ書き出しておく（`git diff <base>..<head>`）。
 
 ```
 この worktree の <base>..<head> の変更を review する。diff は <diff のファイル> にある。意図は diff、変更した docs、テストから読む。範囲の外の commit、ほかの branch は見ない。
@@ -74,9 +74,9 @@ Gemini 用。`<…>` は、その repository の CLAUDE.md と既存のテスト
 
 どの相手も、head を取り出した別の worktree で動かす（`git worktree add --detach <dir> <head>`。commit していない変更が範囲に入るなら、その patch を当てる）。時間がかかるので、全員を background で起動し、全員が終わるまで待つ。
 
-外部の CLI は、下の形の 1 行を、ほかの command とつなげずに単独で実行する。依頼文のファイルと worktree は、その前に別の command で用意しておく。許可の規則は単独の command にしか当たらない。auto mode は、ユーザー自身の指示（その repository かユーザーの CLAUDE.md）に「code を Codex や Cursor の CLI に送ってよい」と書いていない限り、この呼び出しを拒否することがある。`profiles.md` の行だけでは許可にならない。拒否されたら、別の手段では呼ばず、拒否されたことと、CLAUDE.md にその 1 行が要ることを報告して先へ進む。
+外部の CLI は、下の形の 1 行を、ほかの command とつなげずに単独で実行する。依頼文のファイルと worktree は、その前に別の command で用意しておく。許可の規則は単独の command にしか当たらない。permission に拒否されたら（無人の session は、承認が要る command を拒否して先へ進む）、別の手段では呼ばず、拒否された command を報告して先へ進む。
 
-Claude の subagent：Agent tool を 2 回、`model` に互いに違う値を渡して起動する（片方は本体と違うモデルにする）。kickoff は入口の決まりどおり `worker.md` を読ませる行で始め、続けて依頼文のファイルと worktree のパスを渡す。
+subagent：`run_subagent` を 2 回、profile `base:outsider-a` と `base:outsider-b` で起動する（model が互いに違い、少なくとも片方は本体と違う）。kickoff は入口の決まりどおり `worker.md` を読ませる行で始め、続けて依頼文のファイルと worktree のパスを渡す。
 
 Codex（codex-cli 0.172.0 で確かめた形。`codex exec --help` と違っていたら実物に合わせる）：
 

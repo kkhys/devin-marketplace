@@ -264,7 +264,7 @@ reply_thread() {
     pullRequestReview: { state: "SUBMITTED" }
   }]' <<< "$(copilot_thread)"
 }
-readonly FIXED_BADGE='![Claude Code fixed](https://img.shields.io/badge/Claude_Code-fixed-2ea44f?style=flat-square)'
+readonly FIXED_BADGE='![Devin fixed](https://img.shields.io/badge/Devin-fixed-2ea44f?style=flat-square)'
 
 expect 'a thread ending in a reply that opens with the Claude Code badge is replied' \
   "$(jq --argjson t "$(reply_thread OWNER "${FIXED_BADGE}"$'\n\n修正しました。')" '.reviewThreads.nodes += [$t]' <<< "${BASE}")" \

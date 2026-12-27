@@ -44,8 +44,8 @@ json_escape() {
 
 # The shell cwd drifts whenever the model cd's elsewhere mid-session; the
 # project dir is where the session was started.
-if [[ -n "${CLAUDE_PROJECT_DIR:-}" && -d "${CLAUDE_PROJECT_DIR}" ]]; then
-  cd "${CLAUDE_PROJECT_DIR}"
+if [[ -n "${DEVIN_PROJECT_DIR:-}" && -d "${DEVIN_PROJECT_DIR}" ]]; then
+  cd "${DEVIN_PROJECT_DIR}"
 fi
 
 if ! git rev-parse --git-dir > /dev/null 2>&1; then

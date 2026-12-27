@@ -1,25 +1,28 @@
 ---
 name: pr-qa
-description: PR の変更を headless browser で操作して確かめ、case ごとに screenshot か字幕付きの video を撮って、case の一覧とともに PR のアーティファクトに置く。置けないときは PR の description（review する PR では自分の pending review）に置く
-when_to_use: コードを変えた PR で、ブラウザで操作しないと確かめられない変更を検証するとき。mode の手順書からは、このスキルを読み込んだ subagent `base:qa-recorder` を Agent tool で起動して使う。ユーザーが「QA を録画して」「pr-qa で」と名前で頼んだとき。テストや command で確かめられる変更、ブラウザに出ない変更には使わない
+description: >-
+  PR の変更を headless browser で操作して確かめ、case ごとに screenshot か字幕付きの video を撮って、case の一覧とともに PR のアーティファクトに置く。置けないときは PR の description（review する PR では自分の pending review）に置く
+  コードを変えた PR で、ブラウザで操作しないと確かめられない変更を検証するとき。mode の手順書からは、この手順を読む subagent `base:qa-recorder` を `run_subagent` で起動して使う。ユーザーが「QA を録画して」「pr-qa で」と名前で頼んだとき。テストや command で確かめられる変更、ブラウザに出ない変更には使わない
 argument-hint: "[PR number | PR URL] [--url <base URL>] [--review] [--post] [--video-only]"
 allowed-tools:
-  - Bash(playwright-cli:*)
-  - Bash(npx --no-install playwright cli:*)
-  - Bash(gh:*)
-  - Bash(git:*)
-  - Bash(bash:*)
-  - Bash(ffmpeg:*)
-  - Bash(ffprobe:*)
-  - Bash(curl:*)
-  - Bash(python3:*)
-  - Bash(mkdir -p:*)
-  - Bash(chmod 600:*)
-  - Read
-  - Write
-  - Edit
-  - Glob
-  - Grep
+  - read
+  - write
+  - edit
+  - glob
+  - grep
+permissions:
+  allow:
+    - Exec(playwright-cli)
+    - Exec(npx --no-install playwright cli)
+    - Exec(gh)
+    - Exec(git)
+    - Exec(bash)
+    - Exec(ffmpeg)
+    - Exec(ffprobe)
+    - Exec(curl)
+    - Exec(python3)
+    - Exec(mkdir -p)
+    - Exec(chmod 600)
 ---
 
 # Recording PR QA
@@ -35,9 +38,9 @@ PR の manual test を、レビュアーと同じやり方で headless browser �
 ## PR の状況
 
 - Argument: $ARGUMENTS
-- Current branch's PR: !`gh pr view --json number,url,title,state,isDraft,mergedAt,headRefName,headRefOid,baseRefName,author 2>/dev/null || echo "none"`
-- Viewer: !`gh api user --jq .login 2>/dev/null || echo "unknown"`
-- CLI: !`command -v playwright-cli || echo "playwright-cli not on PATH"`
+- Current branch's PR: `gh pr view --json number,url,title,state,isDraft,mergedAt,headRefName,headRefOid,baseRefName,author 2>/dev/null || echo "none"` を実行して読む
+- Viewer: `gh api user --jq .login 2>/dev/null || echo "unknown"` を実行して読む
+- CLI: `command -v playwright-cli || echo "playwright-cli not on PATH"` を実行して読む
 
 引数が PR を指していれば、現在の branch より優先し、その PR の同じ field を取る。flag の意味は次のとおり。
 
@@ -66,7 +69,7 @@ subagent `base:qa-recorder` として動いているときは、その agent 定
      - `detailsUrl` が preview の check run
      - head commit のあとに投稿された、preview URL 付きの bot comment
    - production の site。merge 済みの PR に限る。project が宣言している `site` か `homepage` を使う。production は読み取り専用で、form の送信も書き込みもしない。site が読み込む analytics は、最初の action の前に block する：`playwright-cli route "<pattern>" --status=204`。pattern は、最初の page load のあとの `requests` から取る。
-   - それ以外は local。`git worktree add <scratch>/wt <headRefOid>` のあと、セッションのスキル一覧に `run` があれば、その worktree で `run` スキルを Skill tool で呼び、app の起動を任せる。`run` が一覧にない、または起動できなかったときは、lockfile が変わっていれば install し、project の CLAUDE.md と package の scripts のとおりに build して serve する。feature が build の出力の中にあるとき（search index、static page）は production build を preview server で、それ以外は dev server で出す。`curl` がその URL から 200 を受け取り、page に PR が足したものが出ていれば完了。
+   - それ以外は local。`git worktree add <scratch>/wt <headRefOid>` のあと、その worktree で `<mode のディレクトリ>/tools/run.md` のとおりに app を起動する。起動できなかったときは、lockfile が変わっていれば install し、project の AGENTS.md か CLAUDE.md と package の scripts のとおりに build して serve する。feature が build の出力の中にあるとき（search index、static page）は production build を preview server で、それ以外は dev server で出す。`curl` がその URL から 200 を受け取り、page に PR が足したものが出ていれば完了。
 
    case に必要な login は、ユーザー自身のものを使う。state ファイルは `${XDG_STATE_HOME:-$HOME/.local/state}/recording-pr-qa/<host>.json` に置く（ディレクトリの名前は、このスキルの前の名前のまま変えない。変えると保存した login が消える）。無いとき、または読み込んでも login page に着くときは、headed の window で 1 回 sign in してもらう。
 
@@ -91,7 +94,7 @@ subagent `base:qa-recorder` として動いているときは、その agent 定
          "ignoreDefaultArgs": ["--disable-back-forward-cache"]
        },
        "contextOptions": { "viewport": null },
-       "initScript": ["${CLAUDE_SKILL_DIR}/scripts/qa-overlay.js"]
+       "initScript": ["<mode のディレクトリ>/../pr-qa/scripts/qa-overlay.js"]
      },
      "outputDir": "<scratch>/qa"
    }
@@ -119,7 +122,7 @@ subagent `base:qa-recorder` として動いているときは、その agent 定
 
    check は、browser が持つ数値ではなく、人が見ているもの（同じ card が同じ高さにある）を読む。bfcache で戻ったとき、見た目は動いていないのに `scrollY` は 42 px 動いていた。rehearsal の間に、click の pointer と ring が target に合っているかを確かめる。各 case を 1 回実行し、その check が正しい状態を読んだら完了。失敗の理由が分かったときも完了。
 
-4. 1 つのスクリプトから capture する。rehearsal したコマンドを `qa.sh` に書き、1 回の Bash 呼び出しで実行する。コマンド 1 つは 1 秒よりずっと短いので、録画に入る待ちは、スクリプトに書いたものだけになる。tool 呼び出しを分けると、その間の時間が止まった映像になる。Bash 呼び出しには、スクリプトの実行時間（hold の合計に、コマンド 1 つあたり約 1 秒を足したもの）より長い `timeout` を与える。既定の 2 分では途中で殺される。スクリプトは `goto <url>` と `eval "() => __qa.clear()" --raw` で始め、target は selector で指す。先に state を撮り、それから transition を 1 本の video に撮る。
+4. 1 つのスクリプトから capture する。rehearsal したコマンドを `qa.sh` に書き、1 回の `exec` 呼び出しで実行する。コマンド 1 つは 1 秒よりずっと短いので、録画に入る待ちは、スクリプトに書いたものだけになる。tool 呼び出しを分けると、その間の時間が止まった映像になる。スクリプトの実行時間は、hold の合計に、コマンド 1 つあたり約 1 秒を足したものだ。`exec` が待ちきれずに background へ移したら、終わるのを待ってから次へ進む。途中で次の tool を呼ばない。スクリプトは `goto <url>` と `eval "() => __qa.clear()" --raw` で始め、target は selector で指す。先に state を撮り、それから transition を 1 本の video に撮る。
 
    ```bash
    # a state: the element that holds it, so the cards stay out of frame
@@ -167,20 +170,20 @@ subagent `base:qa-recorder` として動いているときは、その agent 定
    - `finish()`：closing card。`clear()` 以降のすべての check の集計を出し、失敗が無ければ confetti が出る。最後に 1 回だけ実行する。
    - `place("top")` は、card が test 対象の要素を隠すときに使う。`hide()` / `show()` は overlay を画面の外へ出し、また戻す。card は暗い page の上では明るい色になる。
 
-5. 変換して見る。PNG をすべて Read する。video は次のとおり。
+5. 変換して見る。PNG をすべて `read` で開いて見る。video は次のとおり。
 
    ```bash
    ffmpeg -i qa.webm -c:v libx264 -preset slow -crf 20 -pix_fmt yuv420p -movflags +faststart qa.mp4
    ffmpeg -i qa.mp4 -vf "fps=1/3,scale=640:-1,tile=4x4" sheet-%02d.png
    ```
 
-   `sheet-*.png` をすべて Read する。どの screenshot も state の全体を写し、chapter card、caption、check の行がどれも欠けずに読め、cursor と ripple が操作中の control に当たっていれば完了。`-crf 20` は、GitHub の 100 MB までなら大きさにかかわらず保つ。ユーザーの仕事用 account はそれを受け付けるし、text がくっきりしていることが肝心だ。手順 6 の upload が大きさを理由に拒まれたとき（free plan は 10 MB まで）に限り、case を削る前に `-crf 28` で encode し直す。大きさは半分ほどになる。
+   `sheet-*.png` をすべて `read` で開いて見る。どの screenshot も state の全体を写し、chapter card、caption、check の行がどれも欠けずに読め、cursor と ripple が操作中の control に当たっていれば完了。`-crf 20` は、GitHub の 100 MB までなら大きさにかかわらず保つ。ユーザーの仕事用 account はそれを受け付けるし、text がくっきりしていることが肝心だ。手順 6 の upload が大きさを理由に拒まれたとき（free plan は 10 MB まで）に限り、case を削る前に `-crf 28` で encode し直す。大きさは半分ほどになる。
 
    `--video-only` なら、ここから手順 7 へ進み、`qa.mp4` の絶対 path を報告する。
 
-6. 置く。先に `references/artifacts.md` を Read で読み、そのとおりに置く。証拠（case の表、screenshot、MP4）は PR のアーティファクトに、結果の文とリンクは PR の body（ユーザーが review する PR では pending review）に置く。UI の見た目が変わる変更では、`references/ui-diff.md` のとおりに `ui-diff` も出す。出す前に、`verification.md`、image、sheet を見せて、ユーザーの yes を待つ。`--post` なら待たない。アーティファクトの 1 行目は `artifact-templates.md` のバッジの行、2 行目は空行で、これは yes を待ったときも付ける。
+6. 置く。先に `references/artifacts.md` を読み、そのとおりに置く。証拠（case の表、screenshot、MP4）は PR のアーティファクトに、結果の文とリンクは PR の body（ユーザーが review する PR では pending review）に置く。UI の見た目が変わる変更では、`references/ui-diff.md` のとおりに `ui-diff` も出す。出す前に、`verification.md`、image、sheet を見せて、ユーザーの yes を待つ。`--post` なら待たない。アーティファクトの 1 行目は `artifact-templates.md` のバッジの行、2 行目は空行で、これは yes を待ったときも付ける。
 
-   この下は、アーティファクトに置けなかったとき（`publish-artifact.sh` が 2 で終わった）だけ使う、今までの置き方だ。置き場所は PR で決まる。ユーザー自身の PR は、body に report を持つ。ユーザーが review する PR（`--review`、または `author.login` が viewer と違う）は、ユーザーの pending review に持つ。そこならレビュアーの証拠と verdict が一緒に読まれ、author の body は author のもののまま残る。どちらでも、report はユーザー自身の test の記録として読まれ、置く前にユーザーが確かめる。`[from Claude Code]` の marker も、誰が実行したかを言う行も付けない。`base:qa-recorder` として、ユーザーが確かめる前に置くときだけ、`## Manual QA` の見出しのすぐ下に、アーティファクトと同じバッジの行と、その次の空行を置く。
+   この下は、アーティファクトに置けなかったとき（`publish-artifact.sh` が 2 で終わった）だけ使う、今までの置き方だ。置き場所は PR で決まる。ユーザー自身の PR は、body に report を持つ。ユーザーが review する PR（`--review`、または `author.login` が viewer と違う）は、ユーザーの pending review に持つ。そこならレビュアーの証拠と verdict が一緒に読まれ、author の body は author のもののまま残る。どちらでも、report はユーザー自身の test の記録として読まれ、置く前にユーザーが確かめる。`[from Devin]` の marker も、誰が実行したかを言う行も付けない。`base:qa-recorder` として、ユーザーが確かめる前に置くときだけ、`## Manual QA` の見出しのすぐ下に、アーティファクトと同じバッジの行と、その次の空行を置く。
 
    body に置くとき：現在の body を取り（`gh pr view <url> --json body --jq .body`）、ファイルを置いたディレクトリに新しい body を `qa-body.md` として書く。ここに挙げた部分のほかは何も変えない。layout は body で決まる。
    - `### Test Cases (Human-Verified)` と `## Screenshot(s)` を持つ template：Human-Verified には、下の section の最初の `<details>` から not-checked の一覧までを入れる。ただし case は表ではなく、template の checkbox `- [x] <n>. <case>: <observed>` で書く。証拠は、下の section の block のまま `## Screenshot(s)` の下に置く。`## Testing Environment(s)` では使った環境に印を付け、Preview なら URL を括弧で添える：`- [x] Preview environment (<url>)`。`### Test Cases (AI-Suggested)` には触れない。section の内容は次の heading か `---` までで、再実行するとそこを置き換える。case が Human-Verified なのは、ユーザーが review を頼む前に証拠を確かめるからだ。screenshot は `## Screenshot(s)` の下でも `<details>` に入れたままにする。
@@ -197,7 +200,7 @@ subagent `base:qa-recorder` として動いているときは、その agent 定
    review に置くとき：下の `## Manual QA` section を、ファイルを置いたディレクトリに `qa-body.md` として書く。参照は同じだが、screenshot はどれも最初から大きさを付けて書く。upload のあとに 2 回目の編集が無いからだ。幅は上のルールで決め、`src` と `href` の両方に local の path を使う：`<a href="./<n>-<state>.png"><img width="<display width>" alt="<n> <state>" src="./<n>-<state>.png" /></a>`。body のときと同じく draft、image、sheet を見せ、ユーザーの yes を待つ。yes を得たら、または `--post` なら、そのディレクトリで実行する。
 
    ```bash
-   bash "${CLAUDE_SKILL_DIR}/scripts/place-qa-review.sh" <url> qa-body.md ./<n>-<state>.png ./qa.mp4
+   bash "<mode のディレクトリ>/../pr-qa/scripts/place-qa-review.sh" <url> qa-body.md ./<n>-<state>.png ./qa.mp4
    ```
 
    `gh pr review` に `--attach` は無い。そこでスクリプトが自分でファイルを repository に upload し（push access が必要）、各 `(./file)` と、quote された各 `"./file"`（上の `src` と `href`。`gh pr edit` なら触らないもの）を asset の URL に書き換え、section をユーザーの pending review に書き込む。`post-review` が残した review があればそこに書き、以前の `## Manual QA` は置き換える。無ければ新しく作る。review は pending のまま残る。ユーザーが GitHub で読み、自分の verdict を付けて submit する。

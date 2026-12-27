@@ -1,0 +1,10 @@
+{
+  "name": "base",
+  "version": "0.1.0",
+  "description": "A way of working for Devin: an always-on entry rule that routes a request to playbooks and skills, from the request to a draft PR and green CI",
+  "author": { "name": "Keisuke Hayashi", "email": "hi@kkhys.me" },
+  "homepage": "https://github.com/kkhys/devin-marketplace",
+  "repository": "https://github.com/kkhys/devin-marketplace",
+  "license": "MIT",
+  "keywords": ["git", "pull-request", "code-review", "automation", "writing", "japanese"]
+}

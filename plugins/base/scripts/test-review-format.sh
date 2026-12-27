@@ -32,12 +32,12 @@ check() {
   fi
 }
 
-readonly APPROVED='![Claude Code approved](https://img.shields.io/badge/Claude_Code-approved-2ea44f?style=flat-square)'
-readonly NEEDS_FIX='![Claude Code needs fix](https://img.shields.io/badge/Claude_Code-needs_fix-d73a49?style=flat-square)'
+readonly APPROVED='![Devin approved](https://img.shields.io/badge/Devin-approved-2ea44f?style=flat-square)'
+readonly NEEDS_FIX='![Devin needs fix](https://img.shields.io/badge/Devin-needs_fix-d73a49?style=flat-square)'
 readonly CODEX_NEEDS_FIX='![Codex needs fix](https://img.shields.io/badge/Codex-needs_fix-d73a49?style=flat-square)'
-readonly QUESTION='![Claude Code question](https://img.shields.io/badge/Claude_Code-question-0969da?style=flat-square)'
-readonly OPTIONAL='![Claude Code optional](https://img.shields.io/badge/Claude_Code-optional-6e7781?style=flat-square)'
-readonly FIXED='![Claude Code fixed](https://img.shields.io/badge/Claude_Code-fixed-2ea44f?style=flat-square)'
+readonly QUESTION='![Devin question](https://img.shields.io/badge/Devin-question-0969da?style=flat-square)'
+readonly OPTIONAL='![Devin optional](https://img.shields.io/badge/Devin-optional-6e7781?style=flat-square)'
+readonly FIXED='![Devin fixed](https://img.shields.io/badge/Devin-fixed-2ea44f?style=flat-square)'
 
 # Runs the script on a payload; stdout lands in ${WORK}/out, stderr in
 # ${WORK}/err, the exit code in ${WORK}/code.
@@ -311,9 +311,9 @@ ${APPROVED}
 任意です。")"
 check 'a badge only inside a fold does not sign the summary' 'false' "$(jq '.badged' "${WORK}/out")"
 
-# The watcher recognizes an answered thread by the marker or the Claude Code
+# The watcher recognizes an answered thread by the marker or the Devin
 # badge; a reply signed by any other name has to keep the marker.
-run replies "$(replies "${FIXED/Claude_Code/Codex}
+run replies "$(replies "${FIXED/badge\/Devin/badge\/Codex}
 
 直しました。")"
 check 'a reply under another agent name is not badged' 'false' "$(jq '.replies[0].badged' "${WORK}/out")"
@@ -388,8 +388,8 @@ agrees() {
   recognized="$(jq -L "${LIB_DIR}" 'include "unresolved-threads"; .replies[0].body | is_agent_reply' "${WORK}/out")"
   check "${label}" "$3 $3" "${badged} ${recognized}"
 }
-agrees 'a Codex badge before the Claude Code one is moved behind it, and both sides agree' \
-  "${FIXED/Claude_Code/Codex} ${FIXED}
+agrees 'a Codex badge before the Devin one is moved behind it, and both sides agree' \
+  "${FIXED/badge\/Devin/badge\/Codex} ${FIXED}
 
 直しました。" true
 agrees 'an indented aside line is normalized, and both sides agree' " (aside)

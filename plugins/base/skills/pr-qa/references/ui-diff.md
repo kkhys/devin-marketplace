@@ -8,14 +8,14 @@ UI の見た目が変わる変更で、base と head の同じ画面を撮り、
 4. 組み立てる。
 
    ```bash
-   python3 "${CLAUDE_SKILL_DIR}/scripts/build-ui-diff.py" --title "<PR の title>" \
+   python3 "<mode のディレクトリ>/../pr-qa/scripts/build-ui-diff.py" --title "<PR の title>" \
      --base <base の短い SHA> --head <head の短い SHA> \
      --pair "<n> <state>" ./<n>-<state>-before.png ./<n>-<state>-after.png \
      --out ui-diff.html
    ```
 
    `--pair` は画面ごとに繰り返し、case の番号順に並べる。page は画面ごとに、左右に並べた表示と、重ねた表示を持つ。重ねた表示は、Before の層の右下の角をつまんで幅を動かす。script は使っていない。型は `references/ui-diff.html` にあり、手で書き換えない。page が 6 MB を超えると script が落とすので、出た ffmpeg のコマンドで screenshot を半分にし、`--scale 1` を付けて作り直す。
-5. 見る。local の Chrome で描画して Read する。対が取り違っておらず、両方の画像が同じ画面の同じ範囲を写していれば完了。
+5. 見る。local の Chrome で描画して `read` で開いて見る。対が取り違っておらず、両方の画像が同じ画面の同じ範囲を写していれば完了。
 
    ```bash
    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars \
@@ -25,9 +25,9 @@ UI の見た目が変わる変更で、base と head の同じ画面を撮り、
 6. 出す。
 
    ```bash
-   bash "${CLAUDE_SKILL_DIR}/../mode/scripts/publish-artifact.sh" <url> ui-diff ui-diff.html --commit <headRefOid>
+   bash "<mode のディレクトリ>/scripts/publish-artifact.sh" <url> ui-diff ui-diff.html --commit <headRefOid>
    ```
 
    本文のリンクは `references/artifacts.md` の「PR の本文に書く」のとおりに置く。HTML はタブで source が先に出て、目のアイコンを押すと表示される。
-7. HTML で置けないとき（半分にしても 6 MB に収まらない、5 で崩れていた）は、同じ対を、画像を並べた Markdown にして、同じ名前 `ui-diff` で出す。この PR に HTML の `ui-diff` がすでにあると、型は変えられず script が 1 で拒むので、対を減らして HTML のまま出し直す。`ui-diff.md` の 1 行目は `${CLAUDE_SKILL_DIR}/../mode/artifact-templates.md` のバッジの行、2 行目は空行にし、画面ごとに `## <n> <state>` の見出しと、`| Before | After |` の表を置き、cell に `![<n> <state> before](./<n>-<state>-before.png)` と `![<n> <state> after](./<n>-<state>-after.png)` を書く。画像はすべて `--attach` で渡す。script が 2 で終わったとき（アーティファクトそのものが使えない）は、`references/artifacts.md` の「出す」の最後の段落のとおり、verification と同じ方法で置く。
+7. HTML で置けないとき（半分にしても 6 MB に収まらない、5 で崩れていた）は、同じ対を、画像を並べた Markdown にして、同じ名前 `ui-diff` で出す。この PR に HTML の `ui-diff` がすでにあると、型は変えられず script が 1 で拒むので、対を減らして HTML のまま出し直す。`ui-diff.md` の 1 行目は `<mode のディレクトリ>/artifact-templates.md` のバッジの行、2 行目は空行にし、画面ごとに `## <n> <state>` の見出しと、`| Before | After |` の表を置き、cell に `![<n> <state> before](./<n>-<state>-before.png)` と `![<n> <state> after](./<n>-<state>-after.png)` を書く。画像はすべて `--attach` で渡す。script が 2 で終わったとき（アーティファクトそのものが使えない）は、`references/artifacts.md` の「出す」の最後の段落のとおり、verification と同じ方法で置く。
 8. base の session、server、worktree は、手順 7 で一緒に片づける。

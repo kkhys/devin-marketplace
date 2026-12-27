@@ -3,7 +3,7 @@
 #
 # jq module: load with `jq -L <lib dir> 'include "attribution"; ...'`.
 
-def marker: "[from Claude Code]";
+def marker: "[from Devin]";
 
 # Prefix a body with the marker unless it already starts with it. Null and
 # empty bodies become the bare marker so a review summary is never posted

@@ -170,7 +170,7 @@ resolve_target() {
   pr_url="https://${host}/${owner}/${repo}/pull/${pr_number}"
 
   if [[ -z "${state_file}" ]]; then
-    state_file="${TMPDIR:-/tmp}/claude-babysit-pr/${owner}-${repo}-${pr_number}.json"
+    state_file="${TMPDIR:-/tmp}/devin-babysit-pr/${owner}-${repo}-${pr_number}.json"
   fi
 }
 
