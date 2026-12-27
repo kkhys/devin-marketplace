@@ -1,0 +1,10 @@
+{
+  "name": "kkhys-marketplace",
+  "description": "Keisuke Hayashi's Devin plugins. Installing this repository installs the base harness.",
+  "author": { "name": "Keisuke Hayashi", "email": "hi@kkhys.me" },
+  "homepage": "https://github.com/kkhys/devin-marketplace",
+  "repository": "https://github.com/kkhys/devin-marketplace",
+  "license": "MIT",
+  "skills": [],
+  "requiredPlugins": ["./plugins/base"]
+}

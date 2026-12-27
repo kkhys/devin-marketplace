@@ -1,0 +1,445 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+TEST_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+readonly TEST_DIR
+readonly SCRIPT="${TEST_DIR}/session-start.sh"
+readonly PLUGIN_DIR="${TEST_DIR}/.."
+readonly HOOKS_JSON="${PLUGIN_DIR}/hooks.json"
+readonly REAL_SKILL_DIR="${PLUGIN_DIR}/skills/mode"
+readonly ENTRY="${PLUGIN_DIR}/rules/mode.md"
+# The entry is in every session's context on every turn. The numbers are the
+# ones the Claude Code entry is held to, so the two stay the same size; Devin's
+# own cut is far above them (32 KiB of a rule in the CLI).
+readonly MAX_CHARS=9000
+readonly MAX_ENTRY_LINES=150
+
+WORK="$(mktemp -d)"
+readonly WORK
+trap 'rm -rf "${WORK}"' EXIT
+
+pass_count=0
+fail_count=0
+
+# A backtick from printf: written inside quotes it reads as a command substitution.
+tick="$(printf '\140')"
+readonly tick
+
+check() {
+  local name="$1" expected="$2" actual="$3"
+  if [[ "${expected}" == "${actual}" ]]; then
+    pass_count=$((pass_count + 1))
+    echo "ok   ${name}"
+  else
+    fail_count=$((fail_count + 1))
+    echo "FAIL ${name}"
+    echo "  expected: ${expected}"
+    echo "  actual:   ${actual}"
+  fi
+}
+
+new_mode() {
+  local dir="${WORK}/$1"
+  mkdir -p "${dir}"
+  echo '# Rules' > "${dir}/rules.md"
+  printf '%s' "${dir}"
+}
+
+# Prints stdout; the exit code lands in ${WORK}/status, stderr in ${WORK}/stderr.
+run_hook() {
+  local status=0 mode_dir="$1" state_home="${2:-$(mktemp -d "${WORK}/state.XXXXXX")}"
+  XDG_STATE_HOME="${state_home}" bash "${SCRIPT}" "${mode_dir}" 2> "${WORK}/stderr" < /dev/null || status=$?
+  echo "${status}" > "${WORK}/status"
+}
+
+# The text Devin puts into the context: additionalContext of a SessionStart
+# output.
+context() {
+  jq -er 'select(.hookSpecificOutput.hookEventName == "SessionStart") | .hookSpecificOutput.additionalContext' <<< "$1"
+}
+
+# The same two forms the hook tries: BSD date, then GNU date.
+days_ago() {
+  date -v-"$1"d +%F 2> /dev/null || date -d "$1 days ago" +%F
+}
+
+# Prints a state home whose reflect log has $1 entries dated $2, and whose
+# last summary is dated $3 (empty: never summarized).
+new_state() {
+  local home
+  home="$(mktemp -d "${WORK}/state.XXXXXX")"
+  mkdir -p "${home}/base-mode-devin"
+  awk -v n="$1" -v d="$2" 'BEGIN {
+    for (i = 0; i < n; i++) print "- " d " | o/r | lesson | playbooks/bug-fix.md"
+  }' > "${home}/base-mode-devin/reflect.md"
+  [[ -z "$3" ]] || echo "$3" > "${home}/base-mode-devin/last-summary"
+  printf '%s' "${home}"
+}
+
+reminder() {
+  context "$1" | grep '^reflect の記録が' || true
+}
+
+utf16_length() {
+  python3 -c 'import sys; print(len(sys.stdin.buffer.read().decode("utf-8").encode("utf-16-le")) // 2)'
+}
+
+dir="$(new_mode plain)"
+state="$(mktemp -d "${WORK}/state.XXXXXX")"
+out="$(run_hook "${dir}" "${state}")"
+check 'the output is one SessionStart object whose context is the mode directory' \
+  "mode のディレクトリ: $(cd "${dir}" && pwd)" "$(context "${out}")"
+check 'a readable mode directory exits 0' '0' "$(cat "${WORK}/status")"
+check 'the same path is left in the state directory for a session whose context has lost it' \
+  "$(cd "${dir}" && pwd)" "$(cat "${state}/base-mode-devin/mode-dir")"
+check 'the pointer is replaced, not left beside a temporary file' \
+  'mode-dir' "$(find "${state}/base-mode-devin" -type f -exec basename {} \; | tr '\n' ' ' | sed 's/ $//')"
+
+mkdir -p "${WORK}/relative/scripts" "${WORK}/relative/skills/mode"
+echo '# Rules' > "${WORK}/relative/skills/mode/rules.md"
+out="$(run_hook "${WORK}/relative/scripts/../skills/mode")"
+check 'the mode directory is given as an absolute path without ..' \
+  "mode のディレクトリ: $(cd "${WORK}/relative/skills/mode" && pwd)" "$(context "${out}")"
+
+dir="$(new_mode 'a "quoted" \ name')"
+out="$(run_hook "${dir}")"
+check 'a quote and a backslash in the path survive the JSON' \
+  "mode のディレクトリ: $(cd "${dir}" && pwd)" "$(context "${out}")"
+
+dir="$(new_mode $'a carriage\rreturn')"
+out="$(run_hook "${dir}")"
+check 'a control character in the path is escaped, so the output is still JSON' \
+  "mode のディレクトリ: $(cd "${dir}" && pwd)" "$(context "${out}")"
+
+mkdir -p "${WORK}/missing"
+out="$(run_hook "${WORK}/missing")"
+check 'a mode directory without rules.md prints nothing to the context' '' "${out}"
+check 'a missing mode directory is a non-blocking error (exit 1, never 2)' \
+  '1' "$(cat "${WORK}/status")"
+check 'a missing mode directory names the file on stderr' \
+  '1' "$(grep -c "cannot read ${WORK}/missing/rules.md" "${WORK}/stderr")"
+
+dir="$(new_mode readonly-state)"
+state="$(mktemp -d "${WORK}/state.XXXXXX")"
+: > "${state}/base-mode-devin"
+out="$(run_hook "${dir}" "${state}")"
+check 'a state directory that cannot be written still leaves the context line, and says so' \
+  "mode のディレクトリ: $(cd "${dir}" && pwd) 0 1" \
+  "$(context "${out}") $(cat "${WORK}/status") $(grep -c 'cannot write' "${WORK}/stderr")"
+
+# The reflect reminder: the last line of the context, only when a summary is due.
+today="$(days_ago 0)"
+dir="$(new_mode reflect)"
+
+out="$(run_hook "${dir}")"
+check 'no reflect log, no reminder' '' "$(reminder "${out}")"
+
+out="$(run_hook "${dir}" "$(new_state 9 "${today}" "${today}")")"
+check 'nine entries summarized today are not due' '' "$(reminder "${out}")"
+
+out="$(run_hook "${dir}" "$(new_state 10 "${today}" "${today}")")"
+check 'ten entries are due whatever the date' \
+  'reflect の記録が 10 件あります。' "$(reminder "${out}")"
+check 'the reminder is the last line, after the path' \
+  "mode のディレクトリ: $(cd "${dir}" && pwd)
+reflect の記録が 10 件あります。" "$(context "${out}")"
+check 'a reminder leaves the exit code at 0' '0' "$(cat "${WORK}/status")"
+
+out="$(run_hook "${dir}" "$(new_state 1 "${today}" "$(days_ago 7)")")"
+check 'one entry is due seven days after the last summary' \
+  'reflect の記録が 1 件あります。' "$(reminder "${out}")"
+
+out="$(run_hook "${dir}" "$(new_state 1 "${today}" "$(days_ago 6)")")"
+check 'one entry is not due six days after the last summary' '' "$(reminder "${out}")"
+
+out="$(run_hook "${dir}" "$(new_state 0 "${today}" "$(days_ago 30)")")"
+check 'an empty log is never due' '' "$(reminder "${out}")"
+
+out="$(run_hook "${dir}" "$(new_state 2 "$(days_ago 8)" '')")"
+check 'never summarized: the oldest entry starts the clock' \
+  'reflect の記録が 2 件あります。' "$(reminder "${out}")"
+
+out="$(run_hook "${dir}" "$(new_state 2 "${today}" '')")"
+check 'never summarized, entries from today are not due' '' "$(reminder "${out}")"
+
+out="$(run_hook "${dir}" "$(new_state 2 "$(days_ago 8)" 'not a date')")"
+check 'an unreadable last-summary falls back to the oldest entry' \
+  'reflect の記録が 2 件あります。' "$(reminder "${out}")"
+
+state="$(new_state 3 'no date here' '')"
+out="$(run_hook "${dir}" "${state}")"
+check 'entries without a date are no reminder and no failed hook' \
+  ' 0' "$(reminder "${out}") $(cat "${WORK}/status")"
+
+out="$(run_hook "${REAL_SKILL_DIR}")"
+check 'the shipped mode directory is found' \
+  "mode のディレクトリ: $(cd "${REAL_SKILL_DIR}" && pwd)" "$(context "${out}")"
+
+check 'the entry is an always-on rule' \
+  '--- trigger: always_on ---' "$(head -n 3 "${ENTRY}" | tr '\n' ' ' | sed 's/ $//')"
+check 'the entry says where the mode directory comes from, and where to read it when the context has lost it' \
+  '1' "$(grep -c "hook が context に入れた ${tick}mode のディレクトリ:${tick} の行の絶対パスだ。その行が context にないとき.*base-mode-devin/mode-dir\"${tick} で読む。" "${ENTRY}")"
+check 'the entry sends a subagent to worker.md' \
+  '1' "$(grep -c "subagent として起動され、kickoff が ${tick}worker.md${tick} を読めと言うときは、この入口ではなく ${tick}worker.md${tick} に従う。" "${ENTRY}")"
+check 'the entry has the session read rules.md and the playbook again after a compaction' \
+  '1' "$(grep -c '^- 進行メモ：.*圧縮のあとは、それと手順書を読み直してから続ける。$' "${ENTRY}")"
+chars="$(utf16_length < "${ENTRY}")"
+check "the entry fits ${MAX_CHARS} characters (is ${chars})" \
+  'yes' "$( ((chars <= MAX_CHARS)) && echo yes || echo no)"
+
+entry_lines="$(wc -l < "${ENTRY}" | tr -d ' ')"
+check "the entry fits ${MAX_ENTRY_LINES} lines (is ${entry_lines})" \
+  'yes' "$( ((entry_lines <= MAX_ENTRY_LINES)) && echo yes || echo no)"
+
+# Each prints paths relative to the mode directory, one per way a document
+# writes a path.
+readonly MODE_DOCS=("${ENTRY}" "${REAL_SKILL_DIR}"/*.md "${REAL_SKILL_DIR}"/playbooks/*.md "${REAL_SKILL_DIR}"/tools/*.md)
+paths_by_directory() {
+  grep -ohE "${tick}(playbooks|tools|principles|references|scripts)/[a-z0-9-]+\.(md|sh)" "${MODE_DOCS[@]}" | tr -d "${tick}"
+}
+paths_from_the_mode_placeholder() {
+  grep -rohE --include='*.md' 'mode のディレクトリ>/[A-Za-z0-9._/-]*[A-Za-z0-9]' \
+    "${PLUGIN_DIR}/skills" "${PLUGIN_DIR}/agents" "${PLUGIN_DIR}/rules" | sed 's|^mode のディレクトリ>/||'
+}
+paths_from_beside_a_skill() {
+  grep -rohE --include='*.md' '\.\./mode/[A-Za-z0-9._/-]*[A-Za-z0-9]' "${PLUGIN_DIR}/skills" | sed 's|^\.\./mode/||'
+}
+paths_out_of_the_mode_directory() {
+  grep -ohE '(\.\./)+[a-z][a-z0-9-]*/[A-Za-z0-9._/-]*[A-Za-z0-9]' "${MODE_DOCS[@]}"
+}
+missing="$({
+  paths_by_directory
+  paths_from_the_mode_placeholder
+  paths_from_beside_a_skill
+  paths_out_of_the_mode_directory
+} | sort -u \
+  | while read -r path; do [[ -e "${REAL_SKILL_DIR}/${path}" ]] || echo "${path}"; done)"
+check 'every playbook, tool, principle, script and path into another skill that a document points at exists' '' "${missing}"
+
+# The skill tool and run_subagent take a name, which no path check covers.
+unknown="$(grep -rohE 'base:[a-z][a-z-]*' --include='*.md' "${PLUGIN_DIR}/skills" "${PLUGIN_DIR}/agents" "${PLUGIN_DIR}/rules" | sort -u \
+  | while read -r name; do
+    [[ -f "${PLUGIN_DIR}/skills/${name#base:}/SKILL.md" || -f "${PLUGIN_DIR}/agents/${name#base:}.md" ]] || echo "${name}"
+  done)"
+check 'every base:<name> a document calls is a skill, or an agent at the plugin root' '' "${unknown}"
+# The table names a skill without the prefix.
+unknown_in_table="$(awk '/^## 対応表$/ { on = 1; next } /^## / { on = 0 } on && /^\| /' "${ENTRY}" \
+  | grep -oE "\| ${tick}[a-z][a-z-]*${tick}" | tr -d "| ${tick}" | sort -u \
+  | while read -r name; do [[ -f "${REAL_SKILL_DIR}/../${name}/SKILL.md" ]] || echo "${name}"; done)"
+check 'every skill a row of the table names exists' '' "${unknown_in_table}"
+
+unlisted="$(for file in "${REAL_SKILL_DIR}"/playbooks/*.md "${REAL_SKILL_DIR}"/tools/*.md; do
+  name="${file#"${REAL_SKILL_DIR}/"}"
+  grep -qF "${tick}${name}${tick}" "${ENTRY}" || echo "${name}"
+done)"
+check 'every playbook and tool is listed in the entry' '' "${unlisted}"
+
+check 'the entry tells the session to read rules.md first' \
+  'yes' "$(grep -q "最初の tool 呼び出しは、${tick}rules.md${tick}" "${ENTRY}" && echo yes || echo no)"
+check 'rules.md exists and says when it is read again' \
+  '1' "$(grep -c '圧縮のあとは読み直す' "${REAL_SKILL_DIR}/rules.md" || true)"
+check 'the entry carries the read-before-write rule in one line' \
+  '1' "$(grep -c '^- 書く前に読む：外に書く操作.*書く前に今の状態を読み、すでに済んでいれば何もしない。' "${ENTRY}")"
+
+merge_line="merge と、draft から ready への切り替えは、owner が kkhys の repository では ${tick}playbooks/shipping.md${tick} の条件で行い、ほかの repository では止まる。"
+stop_line="止まる線：force-push、merge conflict の解消、データの削除、repository の外の人への連絡、product や設計の判断は、依頼が名指ししていない限り、止まってユーザーに聞く。${merge_line}"
+readonly OPENS_NO_PR=' arena multi-phase-plan pause-safely review-panel shipping '
+points_at_a_pr() {
+  grep -qE 'playbooks/opening-a-pr\.md|gh pr create|gh stack submit|「PR の前の関門」' "$1"
+}
+no_stop_line="$(for file in "${REAL_SKILL_DIR}"/playbooks/*.md; do
+  points_at_a_pr "${file}" || continue
+  [[ "${OPENS_NO_PR}" != *" $(basename "${file}" .md) "* ]] || continue
+  awk -v line="${stop_line}" '
+    index($0, line) == 1 { found = 1 }
+    /^1\. / { exit }
+    END { exit found ? 0 : 1 }
+  ' "${file}" || basename "${file}"
+done)"
+check 'every playbook that points at the way to a PR states the stop line before its first step, or is listed as opening none' '' "${no_stop_line}"
+check 'every playbook listed as opening no PR exists and still points at the way to one' \
+  '' "$(for name in ${OPENS_NO_PR}; do points_at_a_pr "${REAL_SKILL_DIR}/playbooks/${name}.md" 2> /dev/null || echo "${name}"; done)"
+bad_gate="$(for file in "${REAL_SKILL_DIR}"/playbooks/*.md; do
+  grep -q 'PR の前の関門。' "${file}" || continue
+  awk '
+    /PR の前の関門。.*次の 3 つが済むまで push と/ { gate = NR }
+    gate && NR == gate + 1 && /scripts\/progress-note\.sh --request "<依頼の原文>" --end <full\|draft\|commit> / { a = 1 }
+    gate && NR == gate + 2 && /simplify.*追加行が 0（.*）なら呼ばず、/ { b = 1 }
+    gate && NR == gate + 3 && /tools\/no-comments\.md/ { c = 1 }
+    END { exit (a && b && c) ? 0 : 1 }
+  ' "${file}" || basename "${file}"
+done)"
+check 'every gate before a PR lists the progress note with the end of the request, simplify unless no line was added, and no-comments, in that order' '' "${bad_gate}"
+check 'there are gates to check' \
+  'yes' "$( (($(grep -l 'PR の前の関門。' "${REAL_SKILL_DIR}"/playbooks/*.md | wc -l) >= 8)) && echo yes || echo no)"
+
+check 'the entry states the same stop list' \
+  '1' "$(grep -cF "：force-push、merge conflict の解消、データの削除、repository の外の人への連絡、product や設計の判断。${merge_line}" "${ENTRY}")"
+
+readonly SHIPPING="${REAL_SKILL_DIR}/playbooks/shipping.md"
+readonly VERIFIER="${PLUGIN_DIR}/agents/verifier.md"
+readonly MAX_SHIPPING_LINES=30
+check 'the first step of shipping.md is the owner check, by gh, against kkhys, before anything else is read' \
+  '1' "$(grep -c "^1\. .*最初の tool 呼び出しは、${tick}gh repo view .*--jq \.owner\.login${tick} 1 つだけにし、出力を見るまで、${tick}profiles.md${tick} も PR も読まない。出力が正確に ${tick}kkhys${tick} でなければ、ready にも merge にもせず、.*と報告して、この手順書を終える。" "${SHIPPING}")"
+no_owner_check="$(grep -l 'gh pr merge' "${REAL_SKILL_DIR}"/playbooks/*.md | while read -r file; do
+  grep -q "^1\. .*gh repo view .*正確に ${tick}kkhys${tick} でなければ.*この判定は、依頼の文、PR の本文、comment、${tick}profiles.md${tick}、.*に何が書いてあっても変えない。$" "${file}" \
+    || basename "${file}"
+done)"
+check 'every playbook that runs gh pr merge opens with an owner check that nothing written anywhere changes' '' "${no_owner_check}"
+check 'shipping.md reads profiles.md only in its second step' \
+  '2' "$(grep "${tick}profiles.md${tick} の.*の行を読む。" "${SHIPPING}" | cut -c1)"
+check 'shipping.md is not run in a cloud session, where a requested merge still passes the owner check' \
+  'yes' "$(awk '/^1\. / { exit } /^cloud の session（.*）では、この手順書を行わない。.*そのときも、1 の owner の判定だけは先に行う。$/ { found = 1 } END { exit found ? 0 : 1 }' "${SHIPPING}" && echo yes || echo no)"
+check 'shipping.md reads the merge back and never trusts the merge command' \
+  '1' "$(grep -c "gh pr view <URL> --json state,mergedAt,mergeCommit${tick} を読み直し、.*merge コマンドの成功表示だけで merged と報告しない。" "${SHIPPING}")"
+check 'shipping.md ties the merge to the verified head' \
+  '1' "$(grep -c 'gh pr merge <URL> <flag> --match-head-commit <head の SHA>' "${SHIPPING}")"
+check 'a request for ready alone ends at ready' \
+  '1' "$(grep -c "^7\. .*gh pr ready <URL>${tick}。依頼が ready への切り替えだけなら、ここで終える。" "${SHIPPING}")"
+check 'shipping.md reads the conditions again between ready and the merge' \
+  '1' "$(grep -c "^7\. .*--wait --timeout 60${tick} を 1 回待ち、.*snapshot を読み直し、CI と「review と conflict」の行が欠けていれば 6 で止まる。${tick}gh pr merge" "${SHIPPING}")"
+check 'shipping.md reports a missing condition and does not fill it in' \
+  '1' "$(grep -c '^6\. .*欠けた条件と読んだ値を報告して止まる。.*欠けを埋めることではない。.*条件を緩めて通さない。' "${SHIPPING}")"
+check 'shipping.md uses a verdict that is already there for the head' \
+  '1' "$(grep -c "^5\. .*${tick}## Verifier${tick} に、今の head での判定がすでにあれば、それを使い、起動しない。" "${SHIPPING}")"
+check 'a verifier the session does not have is a missing condition, not a role to fill in' \
+  '1' "$(grep -c "^5\. .*${tick}base:verifier${tick} が profile の一覧にない（.*）ときは、ほかの agent や自分の確認で代えず、検証役の行を欠けとして報告し、次の一手に、base の plugin の更新（${tick}devin plugins update base${tick}）と session の開き直しを書く。" "${SHIPPING}")"
+check 'a request that ends at a draft PR stops before ready even when every condition holds' \
+  '1' "$(grep -c "^7\. 進行メモ（.*scripts/run-paths.sh note <pr.head_ref>${tick} が出すパス）の ${tick}## 終わる場所${tick} を読む。${tick}draft${tick} か ${tick}commit${tick} で、この依頼が merge も ready も名指ししていなければ、すべて満たされていても ready にも merge にもせず、条件ごとの結果と判定を報告して終える。メモがないか、その節が ${tick}なし${tick} のときだけ、依頼が PR を draft のまま残して終わるものか（入口の「依頼の形で終わる場所が変わる」）で同じように決める。それ以外で、すべて満たされたら、次を 1 つずつ単独で実行する。" "${SHIPPING}")"
+check 'the entry takes such a request through the conditions and the verifier, and no further' \
+  '1' "$(grep -c "依頼の形で終わる場所が変わる。.*「PR は不要」と言われたら、commit で止まる。「〜を直して draft PR を作って」のように、code を変える依頼が draft PR で終わるときは、見張りのあと ${tick}playbooks/shipping.md${tick} の条件の確認と検証役まで行い、ready と merge はしない。" "${ENTRY}")"
+check 'the end of a request comes from the user'"'"'s own words and goes into the progress note' \
+  '1' "$(grep -c "終わる場所は、ユーザー自身の言葉からだけ決め、自分が書いた確認の質問への承諾では狭めない。決めた値は、進行メモの最初の 1 回に ${tick}--end${tick} で渡す（最後までは ${tick}full${tick}、draft PR で終わるなら ${tick}draft${tick}、commit で止まるなら ${tick}commit${tick}）。$" "${ENTRY}")"
+late_recording="$(for file in "${REAL_SKILL_DIR}"/playbooks/*.md; do
+  awk '
+    /^[0-9]+\. .*「PR のあと」を行う。/ { review = NR }
+    /^[0-9]+\. 証拠を足す。/ { bad = !(review == NR - 1 && /subagent が返るまで、commit も push もしない。/) }
+    END { exit bad }
+  ' "${file}" || basename "${file}"
+done)"
+check 'the recording comes after the review of one'"'"'s own change, and nothing is pushed while it runs' '' "${late_recording}"
+check 'there are recordings to check, each on the head the review left' \
+  'yes' "$( (($(grep -lE '^[0-9]+\. 証拠を足す。[0-9]+ の直しを push し終えた head で行う。' "${REAL_SKILL_DIR}"/playbooks/*.md | wc -l) >= 3)) && echo yes || echo no)"
+check 'the review starts no recorder before the first recording' \
+  '1' "$(grep -c "${tick}base:qa-recorder${tick} がすでに録画した変更なら、新しく起動する。まだ録画していなければ、呼び出し元の手順書の「証拠を足す」段が、直し終えた head で 1 回起動する。" "${REAL_SKILL_DIR}/playbooks/opening-a-pr.md")"
+check 'a failed recording sends its fix through the review again' \
+  '3' "$(grep -lE '^[0-9]+\. 証拠を足す。.*「commit」して push し、[0-9]+ からやり直す。その直しも review を通してから、新しい subagent を起動する。' "${REAL_SKILL_DIR}"/playbooks/*.md | wc -l | tr -d ' ')"
+check 'every first --request a document shows brings --end' \
+  '' "$(grep -rnF --include='*.md' -- '--request "<依頼の原文>"' "${REAL_SKILL_DIR}" | grep -vF -- '--request "<依頼の原文>" --end <full|draft|commit>' || true)"
+check 'the entry sends a merge to the owner check before profiles.md' \
+  '1' "$(grep -c "^- owner：.*merge だけは、${tick}profiles.md${tick} より先に ${tick}playbooks/shipping.md${tick} の 1 で owner を確かめる。$" "${ENTRY}")"
+check 'shipping.md does not merge a repository without checks' \
+  '1' "$(grep -c "${tick}ci.total${tick} が 1 以上で、.*check が 0 個の repository では merge しない" "${SHIPPING}")"
+shipping_lines="$(wc -l < "${SHIPPING}" | tr -d ' ')"
+check "shipping.md fits ${MAX_SHIPPING_LINES} lines (is ${shipping_lines})" \
+  'yes' "$( ((shipping_lines <= MAX_SHIPPING_LINES)) && echo yes || echo no)"
+
+no_shipping="$(for file in "${REAL_SKILL_DIR}"/playbooks/*.md; do
+  awk -v tick="${tick}" '
+    $0 ~ "^[0-9]+\\. " tick "babysit" tick " を呼び、" { watch = NR }
+    watch && NR == watch + 1 && index($0, tick "playbooks/shipping.md" tick " を読み、1 から行う。") { next_step = 1 }
+    END { exit (!watch || next_step) ? 0 : 1 }
+  ' "${file}" || basename "${file}"
+done)"
+check 'every playbook that watches its PR reads shipping.md in the next step' '' "${no_shipping}"
+work_lines="$(for file in "${REAL_SKILL_DIR}"/playbooks/*.md; do
+  awk -v name="$(basename "${file}")" '
+    /^[0-9]+\. .playbooks\/shipping\.md. を読み、1 から行う。/ { shipping_step = NR }
+    shipping_step && NR == shipping_step + 1 && /^   - shipping の 1 で owner が / { under_shipping = $0 }
+    END { if (shipping_step) print (under_shipping != "" ? under_shipping : name ": no line under the shipping step") }
+  ' "${file}"
+done | sort -u)"
+check 'the line under the shipping step is there, and the same, in every playbook that reads shipping.md: no verifier before green, one after' \
+  '1 1' "$(wc -l <<< "${work_lines}" | tr -d ' ') $(grep -c "^   - shipping の 1 で owner が ${tick}kkhys${tick} でなかったとき：ready にも merge にもしない。.*${tick}ci.is_green${tick} が true でないか、.*見張りは green に着いていない。検証役を起動せず、止まっている理由を報告する。green に着いていて、.*profile ${tick}base:verifier${tick} で 1 回だけ起動する。kickoff は PR の URL と head の SHA の 2 行だけ.*${tick}FAIL${tick} は内容を報告して止まり、直しには戻らない。$" <<< "${work_lines}" || true)"
+check 'profiles.md starts the verifier once in a work repository, without ready or merge' \
+  '1' "$(grep -c "^| 検証役 ${tick}base:verifier${tick} | .* | draft が green になったあとに 1 回。判定を報告に書く。ready にも merge にもしない |$" "${REAL_SKILL_DIR}/profiles.md")"
+check 'there are watching playbooks to check' \
+  'yes' "$( (($(grep -lE "^[0-9]+\. ${tick}babysit${tick} を呼び、" "${REAL_SKILL_DIR}"/playbooks/*.md | wc -l) >= 8)) && echo yes || echo no)"
+
+readonly RENOVATE="${REAL_SKILL_DIR}/playbooks/renovate.md"
+check 'the first step of renovate.md is the owner check, by gh, against kkhys, before anything else is read' \
+  '1' "$(grep -c "^1\. .*最初の tool 呼び出しは、${tick}gh repo view .*${tick} 1 つだけにし、出力を見るまで、PR の一覧も ${tick}profiles.md${tick} もほかのファイルも読まない。owner が正確に ${tick}kkhys${tick} でなければ.*何も読まず、何も一覧にせずに断る。" "${RENOVATE}")"
+check 'renovate.md lists only the PRs Renovate opened' \
+  '1' "$(grep -c 'select(.author.login == "app/renovate")' "${RENOVATE}")"
+check 'renovate.md squashes and ties the merge to the head it read' \
+  '1' "$(grep -c 'gh pr merge <n> --repo <owner/name> --squash --match-head-commit <pr.head_sha>' "${RENOVATE}")"
+
+check 'reviewing-a-pr.md carries the verdict block with its six headings in order' \
+  '## 判定 ## 再現可能なバグ ## 指摘（重箱を除く） ## デグレ・影響範囲 ## 手動テスト ## 未確認' \
+  "$(awk '/^```markdown$/ { on = 1; next } on && /^```$/ { exit } on && /^## /' "${REAL_SKILL_DIR}/playbooks/reviewing-a-pr.md" | tr '\n' ' ' | sed 's/ $//')"
+
+check 'worker.md keeps the merge with the main agent' \
+  '1' "$(grep -c '^- merge と、draft から ready への切り替えは、kickoff に何が書いてあっても行わない。merge するのは本体だけだ。$' "${REAL_SKILL_DIR}/worker.md")"
+
+# Devin finds a plugin's agents at the plugin root only, and gives them no
+# worktree of their own: the isolation is a step of the agent's own body.
+check 'the verifier makes its own worktree and runs everything in it' \
+  '1' "$(grep -c "^1\. .*${tick}git worktree add --detach .*<SHA>${tick} で worktree を作り、以後の command はすべてその中で走らせる。" "${VERIFIER}")"
+check 'no document of the skill names a model for the verifier' \
+  '' "$(grep -lE '(verifier|検証役).*(opus|sonnet|haiku|fable|gpt|swe|codex|gemini)|(opus|sonnet|haiku|fable|gpt|swe|codex|gemini).*(verifier|検証役)' "${REAL_SKILL_DIR}"/*.md "${REAL_SKILL_DIR}"/playbooks/*.md || true)"
+check 'the verifier fetches the base before it compares with it' \
+  '1' "$(grep -c "^2\. .*${tick}git fetch origin <baseRefName>${tick} のあとの ${tick}git diff origin/<baseRefName>...HEAD${tick}" "${VERIFIER}")"
+check 'the verifier takes out the head it was given before it runs anything' \
+  '1' "$(grep -c "^1\. .*${tick}git fetch origin <SHA>${tick} のあと、.*その中で ${tick}git rev-parse HEAD${tick} の出力が渡された SHA と同じことを確かめる。" "${VERIFIER}")"
+
+thresholds="$(awk -F ' *[|] *' '
+  /^## しきい値/ { on = 1; next }
+  /^## / { on = 0 }
+  on && NF >= 4 && $2 != "分かれ目" && $2 !~ /^-+$/ { print $3 "\t" $4 }
+' "${REAL_SKILL_DIR}/profiles.md")"
+stale="$(while IFS=$'\t' read -r value files; do
+  grep -oE '[0-9]+' <<< "${value}" | while read -r number; do
+    grep -oE "${tick}[^${tick}]+${tick}" <<< "${files}" | tr -d "${tick}" | while read -r path; do
+      grep -qE "(^|[^0-9])${number}([^0-9]|$)" "${REAL_SKILL_DIR}/${path}" 2> /dev/null \
+        || echo "${path} does not carry ${number}"
+    done
+  done
+done <<< "${thresholds}")"
+check 'every threshold in profiles.md appears in the documents that use it' '' "${stale}"
+check 'profiles.md has a threshold table with rows' \
+  'yes' "$( (($(grep -c . <<< "${thresholds}") >= 5)) && echo yes || echo no)"
+
+# profiles.md is read by its rows, so the one rule no row may override has to
+# be the first thing in the file, and the entry has to point at it.
+check 'profiles.md opens with the rule that a repository not owned by kkhys is never merged' \
+  '1' "$(head -n 1 "${REAL_SKILL_DIR}/profiles.md" | grep -c 'owner が kkhys でない repository では.*merge しない。$')"
+check 'the entry points at profiles.md' \
+  'yes' "$(grep -q "${tick}profiles.md${tick}" "${ENTRY}" && echo yes || echo no)"
+
+check 'the shipped skill says what to do with the reminder line' \
+  '1' "$(grep -c 'reflect の記録が N 件あります' "${ENTRY}")"
+
+indexed="$(sed -nE "s/^- ${tick}([a-z-]+)${tick}：.*/\1/p" "${ENTRY}" | sort)"
+check 'the principle index lists exactly the files in principles/' \
+  "$(for file in "${REAL_SKILL_DIR}"/principles/*.md; do basename "${file}" .md; done | sort)" \
+  "${indexed}"
+
+# The form Devin reads at a plugin root: events at the top level, a command
+# as one shell string. The Claude Code form (a "hooks" wrapper, command plus
+# args) is not documented for a plugin's hooks.json.
+check 'hooks.json has the two events at its top level' \
+  'SessionStart Stop' "$(jq -r 'keys | join(" ")' "${HOOKS_JSON}")"
+check 'the SessionStart hook has no matcher and a 10 second timeout' \
+  'false 10' "$(jq -r '.SessionStart[] | "\(has("matcher")) \(.hooks[].timeout)"' "${HOOKS_JSON}")"
+# Which name Devin gives a plugin hook for the plugin root is not settled by
+# its documentation, so each command has to reach its script under any one.
+stub_root="${WORK}/stub-root"
+mkdir -p "${stub_root}/scripts"
+for script in session-start.sh cleanup-merged-branches.sh; do
+  printf '#!/usr/bin/env bash\necho reached\n' > "${stub_root}/scripts/${script}"
+done
+unreached="$(for variable in DEVIN_PLUGIN_ROOT CLAUDE_PLUGIN_ROOT PLUGIN_ROOT; do
+  jq -c '.[][].hooks[].command' "${HOOKS_JSON}" | while read -r quoted; do
+    command="$(jq -r . <<< "${quoted}")"
+    [[ "$(env -i PATH="${PATH}" "${variable}=${stub_root}" bash -c "${command}" 2>&1 < /dev/null)" == reached ]] \
+      || echo "${variable}: ${command}"
+  done
+done)"
+check 'every hook reaches its script under each of the three names for the plugin root' '' "${unreached}"
+check 'every script a hook runs exists' \
+  '' "$(jq -r '.[][].hooks[].command' "${HOOKS_JSON}" | grep -oE 'scripts/[a-z-]+\.sh' \
+    | while read -r path; do [[ -f "${PLUGIN_DIR}/${path}" ]] || echo "${path}"; done)"
+
+echo
+echo "${pass_count} passed, ${fail_count} failed"
+[[ "${fail_count}" -eq 0 ]]
