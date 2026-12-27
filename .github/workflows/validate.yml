@@ -9,8 +9,7 @@ permissions:
   contents: read
 
 jobs:
-  # Devin has no command that validates a plugin. The manifests are checked as
-  # JSON here; names, keys and paths are held by the script tests below.
+  # Devin has no command that validates a plugin.
   manifests:
     name: Parse manifests
     runs-on: ubuntu-latest

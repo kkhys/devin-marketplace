@@ -36,11 +36,8 @@ join_by() {
   printf '%s' "${out}"
 }
 
-# Ref names cannot contain backslashes or control characters, so quotes are the
-# only thing to escape.
-json_escape() {
-  printf '%s' "$1" | sed 's/"/\\"/g'
-}
+# shellcheck source=lib/json.sh disable=SC1091  # CI runs shellcheck without -x
+source "${SCRIPT_DIR}/lib/json.sh"
 
 # The shell cwd drifts whenever the model cd's elsewhere mid-session; the
 # project dir is where the session was started.

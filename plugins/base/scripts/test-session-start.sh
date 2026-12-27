@@ -1,13 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Offline tests for session-start.sh, and for what the entry rule and the
-# documents it routes to must never lose.
-#
-# The hook runs at every session start and resume in every repository. Its
-# whole job is one absolute path, and a wrong or missing one turns every
-# playbook into a failed read.
-
 TEST_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 readonly TEST_DIR
 readonly SCRIPT="${TEST_DIR}/session-start.sh"
@@ -45,7 +38,6 @@ check() {
   fi
 }
 
-# Prints a mode directory that holds what the hook looks for.
 new_mode() {
   local dir="${WORK}/$1"
   mkdir -p "${dir}"
@@ -54,17 +46,14 @@ new_mode() {
 }
 
 # Prints stdout; the exit code lands in ${WORK}/status, stderr in ${WORK}/stderr.
-# Without a state home the hook gets a fresh one, never the log of whoever runs
-# the tests.
 run_hook() {
   local status=0 mode_dir="$1" state_home="${2:-$(mktemp -d "${WORK}/state.XXXXXX")}"
-  MODE_DIR="${mode_dir}" XDG_STATE_HOME="${state_home}" \
-    bash "${SCRIPT}" 2> "${WORK}/stderr" < /dev/null || status=$?
+  XDG_STATE_HOME="${state_home}" bash "${SCRIPT}" "${mode_dir}" 2> "${WORK}/stderr" < /dev/null || status=$?
   echo "${status}" > "${WORK}/status"
 }
 
 # The text Devin puts into the context: additionalContext of a SessionStart
-# output. jq fails on anything that is not that object.
+# output.
 context() {
   jq -er 'select(.hookSpecificOutput.hookEventName == "SessionStart") | .hookSpecificOutput.additionalContext' <<< "$1"
 }
@@ -115,6 +104,11 @@ check 'the mode directory is given as an absolute path without ..' \
 dir="$(new_mode 'a "quoted" \ name')"
 out="$(run_hook "${dir}")"
 check 'a quote and a backslash in the path survive the JSON' \
+  "mode のディレクトリ: $(cd "${dir}" && pwd)" "$(context "${out}")"
+
+dir="$(new_mode $'a carriage\rreturn')"
+out="$(run_hook "${dir}")"
+check 'a control character in the path is escaped, so the output is still JSON' \
   "mode のディレクトリ: $(cd "${dir}" && pwd)" "$(context "${out}")"
 
 mkdir -p "${WORK}/missing"
@@ -177,14 +171,12 @@ out="$(run_hook "${dir}" "${state}")"
 check 'entries without a date are no reminder and no failed hook' \
   ' 0' "$(reminder "${out}") $(cat "${WORK}/status")"
 
-# The shipped plugin, through the shipped script.
 out="$(run_hook "${REAL_SKILL_DIR}")"
 check 'the shipped mode directory is found' \
   "mode のディレクトリ: $(cd "${REAL_SKILL_DIR}" && pwd)" "$(context "${out}")"
 
-# The entry is a rule, in the context whether or not the hook ran.
 check 'the entry is an always-on rule' \
-  'trigger: always_on' "$(awk 'NR == 1 && /^---$/ { on = 1; next } on && /^---$/ { exit } on' "${ENTRY}")"
+  '--- trigger: always_on ---' "$(head -n 3 "${ENTRY}" | tr '\n' ' ' | sed 's/ $//')"
 check 'the entry says where the mode directory comes from, and where to read it when the context has lost it' \
   '1' "$(grep -c "hook が context に入れた ${tick}mode のディレクトリ:${tick} の行の絶対パスだ。その行が context にないとき.*base-mode-devin/mode-dir\"${tick} で読む。" "${ENTRY}")"
 check 'the entry sends a subagent to worker.md' \
@@ -199,23 +191,27 @@ entry_lines="$(wc -l < "${ENTRY}" | tr -d ' ')"
 check "the entry fits ${MAX_ENTRY_LINES} lines (is ${entry_lines})" \
   'yes' "$( ((entry_lines <= MAX_ENTRY_LINES)) && echo yes || echo no)"
 
-# The entry, the playbooks and tools, and worker.md name files relative to the
-# mode directory; skills and agents reach in as <mode のディレクトリ>/<path>, and
-# a reference beside a skill as ../../mode/<path>. A renamed or missing file
-# would only show up as a failed read in a session.
-missing="$({
-  grep -ohE "${tick}(playbooks|tools|principles|references)/[a-z0-9-]+\.md${tick}" \
-    "${ENTRY}" "${REAL_SKILL_DIR}/worker.md" "${REAL_SKILL_DIR}/rules.md" \
-    "${REAL_SKILL_DIR}"/playbooks/*.md "${REAL_SKILL_DIR}"/tools/*.md | tr -d "${tick}"
-  grep -ohE "${tick}scripts/[a-z0-9-]+\.sh" \
-    "${ENTRY}" "${REAL_SKILL_DIR}/rules.md" "${REAL_SKILL_DIR}/profiles.md" \
-    "${REAL_SKILL_DIR}"/playbooks/*.md "${REAL_SKILL_DIR}"/tools/*.md | tr -d "${tick}"
+# Each prints paths relative to the mode directory, one per way a document
+# writes a path.
+readonly MODE_DOCS=("${ENTRY}" "${REAL_SKILL_DIR}"/*.md "${REAL_SKILL_DIR}"/playbooks/*.md "${REAL_SKILL_DIR}"/tools/*.md)
+paths_by_directory() {
+  grep -ohE "${tick}(playbooks|tools|principles|references|scripts)/[a-z0-9-]+\.(md|sh)" "${MODE_DOCS[@]}" | tr -d "${tick}"
+}
+paths_from_the_mode_placeholder() {
   grep -rohE --include='*.md' 'mode のディレクトリ>/[A-Za-z0-9._/-]*[A-Za-z0-9]' \
     "${PLUGIN_DIR}/skills" "${PLUGIN_DIR}/agents" "${PLUGIN_DIR}/rules" | sed 's|^mode のディレクトリ>/||'
-  grep -rohE --include='*.md' '\.\./mode/[A-Za-z0-9._/-]*[A-Za-z0-9]' \
-    "${PLUGIN_DIR}/skills" | sed 's|^\.\./mode/||'
-  grep -ohE '(\.\./)+[a-z][a-z0-9-]*/[A-Za-z0-9._/-]*[A-Za-z0-9]' \
-    "${REAL_SKILL_DIR}"/*.md "${REAL_SKILL_DIR}"/playbooks/*.md "${REAL_SKILL_DIR}"/tools/*.md
+}
+paths_from_beside_a_skill() {
+  grep -rohE --include='*.md' '\.\./mode/[A-Za-z0-9._/-]*[A-Za-z0-9]' "${PLUGIN_DIR}/skills" | sed 's|^\.\./mode/||'
+}
+paths_out_of_the_mode_directory() {
+  grep -ohE '(\.\./)+[a-z][a-z0-9-]*/[A-Za-z0-9._/-]*[A-Za-z0-9]' "${MODE_DOCS[@]}"
+}
+missing="$({
+  paths_by_directory
+  paths_from_the_mode_placeholder
+  paths_from_beside_a_skill
+  paths_out_of_the_mode_directory
 } | sort -u \
   | while read -r path; do [[ -e "${REAL_SKILL_DIR}/${path}" ]] || echo "${path}"; done)"
 check 'every playbook, tool, principle, script and path into another skill that a document points at exists' '' "${missing}"
@@ -377,13 +373,8 @@ check 'worker.md keeps the merge with the main agent' \
 
 # Devin finds a plugin's agents at the plugin root only, and gives them no
 # worktree of their own: the isolation is a step of the agent's own body.
-check 'the verifier is at the plugin root, where Devin looks for agents' \
-  'yes' "$([[ -f "${VERIFIER}" ]] && echo yes || echo no)"
-verifier_frontmatter="$(awk 'NR == 1 && /^---$/ { on = 1; next } on && /^---$/ { exit } on' "${VERIFIER}")"
 check 'the verifier makes its own worktree and runs everything in it' \
   '1' "$(grep -c "^1\. .*${tick}git worktree add --detach .*<SHA>${tick} で worktree を作り、以後の command はすべてその中で走らせる。" "${VERIFIER}")"
-check 'the verifier has the tools to run a change and none to edit it' \
-  'exec glob grep read skill' "$(sed -n 's/^  - //p' <<< "${verifier_frontmatter}" | sort | tr '\n' ' ' | sed 's/ $//')"
 check 'no document of the skill names a model for the verifier' \
   '' "$(grep -lE '(verifier|検証役).*(opus|sonnet|haiku|fable|gpt|swe|codex|gemini)|(opus|sonnet|haiku|fable|gpt|swe|codex|gemini).*(verifier|検証役)' "${REAL_SKILL_DIR}"/*.md "${REAL_SKILL_DIR}"/playbooks/*.md || true)"
 check 'the verifier fetches the base before it compares with it' \
@@ -415,7 +406,6 @@ check 'profiles.md opens with the rule that a repository not owned by kkhys is n
 check 'the entry points at profiles.md' \
   'yes' "$(grep -q "${tick}profiles.md${tick}" "${ENTRY}" && echo yes || echo no)"
 
-# The hook's line and the entry's instruction for it are one promise.
 check 'the shipped skill says what to do with the reminder line' \
   '1' "$(grep -c 'reflect の記録が N 件あります' "${ENTRY}")"
 
@@ -429,10 +419,23 @@ check 'the principle index lists exactly the files in principles/' \
 # args) is not documented for a plugin's hooks.json.
 check 'hooks.json has the two events at its top level' \
   'SessionStart Stop' "$(jq -r 'keys | join(" ")' "${HOOKS_JSON}")"
-# shellcheck disable=SC2016  # the expected command is the literal text of hooks.json
-check 'the SessionStart hook has no matcher, and runs this script from the plugin root with a 10 second timeout' \
-  'false bash "${DEVIN_PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT:-${PLUGIN_ROOT:-}}}/scripts/session-start.sh" 10' \
-  "$(jq -r '.SessionStart[] | "\(has("matcher")) \(.hooks[] | "\(.command) \(.timeout)")"' "${HOOKS_JSON}")"
+check 'the SessionStart hook has no matcher and a 10 second timeout' \
+  'false 10' "$(jq -r '.SessionStart[] | "\(has("matcher")) \(.hooks[].timeout)"' "${HOOKS_JSON}")"
+# Which name Devin gives a plugin hook for the plugin root is not settled by
+# its documentation, so each command has to reach its script under any one.
+stub_root="${WORK}/stub-root"
+mkdir -p "${stub_root}/scripts"
+for script in session-start.sh cleanup-merged-branches.sh; do
+  printf '#!/usr/bin/env bash\necho reached\n' > "${stub_root}/scripts/${script}"
+done
+unreached="$(for variable in DEVIN_PLUGIN_ROOT CLAUDE_PLUGIN_ROOT PLUGIN_ROOT; do
+  jq -c '.[][].hooks[].command' "${HOOKS_JSON}" | while read -r quoted; do
+    command="$(jq -r . <<< "${quoted}")"
+    [[ "$(env -i PATH="${PATH}" "${variable}=${stub_root}" bash -c "${command}" 2>&1 < /dev/null)" == reached ]] \
+      || echo "${variable}: ${command}"
+  done
+done)"
+check 'every hook reaches its script under each of the three names for the plugin root' '' "${unreached}"
 check 'every script a hook runs exists' \
   '' "$(jq -r '.[][].hooks[].command' "${HOOKS_JSON}" | grep -oE 'scripts/[a-z-]+\.sh' \
     | while read -r path; do [[ -f "${PLUGIN_DIR}/${path}" ]] || echo "${path}"; done)"

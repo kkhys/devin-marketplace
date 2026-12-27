@@ -68,7 +68,6 @@ top_level_keys() {
   grep -oE '^[A-Za-z_-]+:' <<< "$1" | tr -d ':'
 }
 
-# Prints the items of $2 that are not words of $1.
 not_among() {
   local allowed=" $1 " item
   while read -r item; do
@@ -108,11 +107,10 @@ for file in "${SKILLS_DIR}"/*/SKILL.md; do
     'yes' "$( ((chars <= MAX_DESCRIPTION_CHARS)) && echo yes || echo no)"
 
   check "${dir}: every key is one Devin reads" '' "$(not_among "${SKILL_KEYS}" "$(top_level_keys "${front}")")"
-  # A model in a skill is a role; a role that needs its own model is an agent.
-  check "${dir}: no model, subagent or agent key" \
+  check "${dir}: no model, subagent or agent key, because a role that needs its own model is an agent" \
     '' "$(grep -E '^(model|subagent|agent):' <<< "${front}" || true)"
-  # The entry's table calls these skills, so the model has to reach them.
-  check "${dir}: the model can invoke it" '' "$(grep -E '^triggers:' <<< "${front}" || true)"
+  check "${dir}: no triggers key, because the entry's table calls every skill through the model" \
+    '' "$(grep -E '^triggers:' <<< "${front}" || true)"
   check "${dir}: allowed-tools is a YAML block list of Devin tool names" \
     '' "$(grep -E '^allowed-tools:[[:space:]]*[^[:space:]]' <<< "${front}" || true)$(not_among "${TOOL_NAMES}" "$(list "${front}" allowed-tools)")"
   # exec in allowed-tools approves every command; commands are approved by
@@ -121,13 +119,14 @@ for file in "${SKILLS_DIR}"/*/SKILL.md; do
     '' "$(list "${front}" allowed-tools | grep -x 'exec' || true)"
   check "${dir}: every permission is an Exec prefix" \
     '' "$(awk '/^permissions:/ { on = 1; next } on && /^[^ ]/ { on = 0 } on && /^    - /' <<< "${front}" | grep -vE '^    - Exec\([a-z0-9][a-zA-Z0-9 ._-]*\)$' || true)"
-  # Devin substitutes $ARGUMENTS and nothing else, and runs no command while
-  # it loads a skill.
+  # Devin runs no command while it loads a skill.
   # shellcheck disable=SC2016  # a regex, not an expansion
-  check "${dir}: the body uses no substitution Devin does not make" \
-    '' "$(grep -nE '\$\{CLAUDE_[A-Z_]+\}|^!`|[^`]!`[a-z]' "${file}" || true)"
+  check "${dir}: the body injects no command output" \
+    '' "$(grep -nE '^!`|[^`]!`[a-z]' "${file}" || true)"
 done
 check 'there are skills to check' 'yes' "$( ((skill_count >= 5)) && echo yes || echo no)"
+# Devin substitutes $ARGUMENTS and $1 to $9, and nothing else.
+# shellcheck disable=SC2016  # a regex, not an expansion
 check 'no document of the plugin uses a Claude Code substitution' \
   '' "$(grep -rlE --include='*.md' '\$\{CLAUDE_[A-Z_]+\}' "${SKILLS_DIR}" "${AGENTS_DIR}" "${RULES_DIR}" || true)"
 
@@ -166,7 +165,7 @@ done | tr '\n' ' ' | sed 's/ $//')"
 check 'the verifier and the two outsiders pin a model, and nobody else does' \
   'yes' "$([[ "${models}" =~ ^outsider-a=[a-z0-9-]+\ outsider-b=[a-z0-9-]+\ verifier=[a-z0-9-]+$ ]] && echo yes || echo no)"
 check 'the two outsiders are on different models' \
-  'no' "$([[ "$(scalar "$(frontmatter "${AGENTS_DIR}/outsider-a.md")" model)" == "$(scalar "$(frontmatter "${AGENTS_DIR}/outsider-b.md")" model)" ]] && echo yes || echo no)"
+  'yes' "$([[ "${models}" =~ outsider-a=([^ ]+)\ outsider-b=([^ ]+) && "${BASH_REMATCH[1]}" != "${BASH_REMATCH[2]}" ]] && echo yes || echo no)"
 
 rule_count=0
 for file in "${RULES_DIR}"/*.md; do

@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# SessionStart hook: tell the session where the mode directory is.
-#
 # The entry itself is rules/mode.md, an always-on rule, so it is in the
 # context on every surface and needs no hook. What a rule cannot know is the
 # absolute path the plugin was installed at, and every playbook is read by
@@ -21,11 +19,12 @@ set -euo pipefail
 # The last line, when present, counts the entries playbooks/reflect.md has
 # appended to the reflect log. The log is a local file a schedule in the cloud
 # cannot read, so this hook is what prompts the summary.
+#
+# Usage: session-start.sh [<mode directory>]   (the argument is for the tests)
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
-# MODE_DIR is the test seam.
-readonly MODE_DIR="${MODE_DIR:-${SCRIPT_DIR}/../skills/mode}"
+readonly MODE_DIR="${1:-${SCRIPT_DIR}/../skills/mode}"
 readonly STATE_DIR="${XDG_STATE_HOME:-${HOME:-}/.local/state}/base-mode-devin"
 # Starting values: remind at this many entries, or once the last summary is
 # this many days old and at least one entry is waiting.
@@ -59,22 +58,12 @@ reflect_reminder() {
   printf '\nreflect の記録が %s 件あります。' "${count}"
 }
 
-# A path may hold a quote or a backslash; nothing else in the text needs more
-# than these four.
-json_escape() {
-  local text="$1"
-  text="${text//\\/\\\\}"
-  text="${text//\"/\\\"}"
-  text="${text//$'\n'/\\n}"
-  text="${text//$'\t'/\\t}"
-  printf '%s' "${text}"
-}
+# shellcheck source=lib/json.sh disable=SC1091  # CI runs shellcheck without -x
+source "${SCRIPT_DIR}/lib/json.sh"
 
 [[ -r "${MODE_DIR}/rules.md" ]] || fail "cannot read ${MODE_DIR}/rules.md"
 mode_dir="$(cd -- "${MODE_DIR}" && pwd)"
 
-# The pointer is the fallback, not the hook's reason to exist: a state
-# directory that cannot be written still leaves the context line.
 write_pointer() {
   local pointer
   mkdir -p "${STATE_DIR}" 2> /dev/null || return 1
