@@ -266,7 +266,7 @@ reply_thread() {
 }
 readonly FIXED_BADGE='![Devin fixed](https://img.shields.io/badge/Devin-fixed-2ea44f?style=flat-square)'
 
-expect 'a thread ending in a reply that opens with the Claude Code badge is replied' \
+expect 'a thread ending in a reply that opens with the Devin badge is replied' \
   "$(jq --argjson t "$(reply_thread OWNER "${FIXED_BADGE}"$'\n\n修正しました。')" '.reviewThreads.nodes += [$t]' <<< "${BASE}")" \
   '.reviews.threads[0].replied' 'true'
 

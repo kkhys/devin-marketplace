@@ -296,5 +296,14 @@ check 'resolved threads are excluded' \
 check 'published comments keep their fields' \
   '["alice","quote this"]' '[.unresolved_threads[0].comments[0] | .author, .body]'
 
+# attribution.jq cannot build the list from own_name, so nothing but this
+# keeps the two from drifting apart.
+if [[ "$(jq -n -L "${TEST_DIR}/../../../scripts/lib" 'include "attribution"; answering_agents[0] == own_name')" == true ]]; then
+  pass_count=$((pass_count + 1))
+else
+  printf 'FAIL the first agent whose answers count is this plugin itself\n' >&2
+  fail_count=$((fail_count + 1))
+fi
+
 printf '\n%s passed, %s failed\n' "${pass_count}" "${fail_count}"
 [[ "${fail_count}" -eq 0 ]]

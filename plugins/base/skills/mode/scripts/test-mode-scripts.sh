@@ -534,7 +534,7 @@ check 'a page that still shows the former line is refused, and the refusal names
   '1 nothing 1' "$(outcome ui-diff "${art}/files/former.html") $(grep -cF "make it the first element of the body: ${ATTRIBUTION_CHIP}" "${WORK}/stderr" || true)"
 printf '<!doctype html><body>%s<h1>x</h1></body>\n' "${ATTRIBUTION_CHIP/8250df/2ea44f}" > "${art}/files/recoloured.html"
 check 'a chip of another colour is refused' '1 nothing' "$(outcome ui-diff "${art}/files/recoloured.html")"
-printf '<!doctype html><body><p><img alt="Claude Code generated" src="https://img.shields.io/badge/Devin-generated-8250df?style=flat-square"></p></body>\n' > "${art}/files/fetched.html"
+printf '<!doctype html><body><p><img alt="Devin generated" src="https://img.shields.io/badge/Devin-generated-8250df?style=flat-square"></p></body>\n' > "${art}/files/fetched.html"
 check 'a page that fetches the badge image in place of the chip is refused' '1 nothing' "$(outcome ui-diff "${art}/files/fetched.html")"
 printf '<!doctype html><body><h1>x</h1>%s</body>\n' "${ATTRIBUTION_CHIP}" > "${art}/files/late.html"
 check 'a chip that is not the first element of the body is refused' '1 nothing' "$(outcome ui-diff "${art}/files/late.html")"

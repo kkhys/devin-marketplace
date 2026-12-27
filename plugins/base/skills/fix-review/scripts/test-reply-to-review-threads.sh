@@ -180,7 +180,7 @@ check_posted 'a reply signed by the badge and one signed by the marker both read
 
 check_posted 'a reply under another agent name keeps the marker, so it is still recognized' \
   '[true]' \
-  "$(posted "$(replies badge "${FIXED/Claude_Code/Codex}
+  "$(posted "$(replies badge "${FIXED/badge\/Devin/badge\/Codex}
 
 提案のとおり修正しました。")" | recognized)"
 

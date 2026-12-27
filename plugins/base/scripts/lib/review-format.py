@@ -50,9 +50,10 @@ MAX_SENTENCES = {"comment": 4, "reply": 2}
 # that does not block approval. More of either is a review that was not finished.
 MAX_COMMENTS = {"question": 2, "optional": 1}
 
-# The line a reply has to open with to go out without the marker. The same
-# pattern is what is_agent_reply in unresolved-threads.jq looks for, so a reply
-# under any other name keeps the marker and is still recognized as answered.
+# The line a reply has to open with to go out without the marker.
+# is_agent_reply in unresolved-threads.jq looks for this pattern under the name
+# of any agent it knows, so a reply under another name keeps the marker and is
+# still recognized as answered.
 REPLY_SIGNATURE = re.compile(
     r"^!\[[^\]]*\]\(https://img\.shields\.io/badge/Devin-(fixed|no_change|deferred|question)-"
 )

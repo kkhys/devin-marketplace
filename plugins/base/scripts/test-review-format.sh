@@ -311,7 +311,7 @@ ${APPROVED}
 任意です。")"
 check 'a badge only inside a fold does not sign the summary' 'false' "$(jq '.badged' "${WORK}/out")"
 
-# The watcher recognizes an answered thread by the marker or the Devin
+# The watcher recognizes an answered thread by the marker or a known agent's
 # badge; a reply signed by any other name has to keep the marker.
 run replies "$(replies "${FIXED/badge\/Devin/badge\/Codex}
 

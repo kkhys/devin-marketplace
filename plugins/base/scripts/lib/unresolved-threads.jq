@@ -23,18 +23,19 @@ def is_trusted:
 # An agent's reply opens with the marker (older replies) or with the agent's
 # badge of a reply kind, which replaced it; an "(aside)" line may stand before
 # the badge. A review comment carries the agent's badge too (needs fix,
-# optional), and that is a finding, not an answer. review-format.py leaves the
-# marker off a reply only when it opens with this same pattern.
-# Claude Code signs the same way under its own name, and the same user runs
-# both on one PR: a thread either of them answered is answered.
+# optional), and that is a finding, not an answer. The names are answering_agents
+# of attribution.jq; what review-format.py lets out without the marker is the
+# same badge under this plugin's own name.
 # Yields the kind of the reply ("marker" for the older form), or null.
 def agent_reply_kind:
   . as $body
-  | if any(marker, "[from Claude Code]"; . as $m | $body | startswith($m)) then "marker"
-    else ([ split("\n")[] | select(test("^\\s*$") | not) ]
+  | answering_agents as $agents
+  | if any($agents[]; "[from \(.)]" as $prefix | $body | startswith($prefix)) then "marker"
+    else ([ $body | split("\n")[] | select(test("^\\s*$") | not) ]
           | (if .[0] == "(aside)" then .[1] else .[0] end) // ""
-          | (capture("^!\\[[^\\]]*\\]\\(https://img\\.shields\\.io/badge/(Devin|Claude_Code)-(?<kind>fixed|no_change|deferred|question)-").kind
-             // null))
+          | (capture("^!\\[[^\\]]*\\]\\(https://img\\.shields\\.io/badge/(?<name>[A-Za-z_]+)-(?<kind>fixed|no_change|deferred|question)-") // null)
+          | if . != null and (.name as $name | $agents | map(gsub(" "; "_")) | index($name)) != null
+            then .kind else null end)
     end;
 
 def is_agent_reply: agent_reply_kind != null;
