@@ -60,7 +60,7 @@ Everything below needs a logged-in Devin, which the port did not have. Verified 
 - That a background command that exits wakes the agent (the watch of `babysit`, the heartbeat of `autonomous-run.md`)
 - Anything in a cloud session. Two gaps are known: nothing a session can read says it is a cloud session, so `shipping.md` and `babysit` leave that to the agent; and if `gh` writes as Devin's bot account there, a reply the plugin posted is not from a trusted author, so the thread never reads as answered (`scripts/lib/unresolved-threads.jq`)
 
-When one of these is settled in a session, fix the document that assumed it and remove the line here.
+`docs/verify-in-devin.md` is the procedure: one step per line above, with what to expect and which file to fix when it does not hold. When one of these is settled in a session, fix the document that assumed it and remove the line here.
 
 ## Commands
 

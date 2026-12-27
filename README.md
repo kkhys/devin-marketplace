@@ -10,7 +10,7 @@
 
 ## Installation
 
-The repository root is a meta-plugin that requires `base`, so installing the repository installs it. The Devin CLI needs a login for every `devin plugins` command, and reads this private repository with your own git credentials.
+The repository root is a meta-plugin that requires `base`, so installing the repository installs it. The Devin CLI needs a login for every `devin plugins` command.
 
 ```shell
 devin plugins install kkhys/devin-marketplace
@@ -38,7 +38,7 @@ for test in plugins/*/skills/*/scripts/test-*.sh plugins/*/scripts/test-*.sh; do
 
 The same checks run in CI via `.github/workflows/validate.yml`.
 
-See [AGENTS.md](./AGENTS.md) for the layout, how Devin differs from Claude Code, and what has not been verified in a Devin session yet.
+See [AGENTS.md](./AGENTS.md) for the layout, how Devin differs from Claude Code, and what has not been verified in a Devin session yet. [docs/verify-in-devin.md](./docs/verify-in-devin.md) is the procedure for verifying it.
 
 ## License
 
