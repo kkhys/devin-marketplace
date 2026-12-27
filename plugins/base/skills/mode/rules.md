@@ -64,6 +64,7 @@
 ## subagent
 
 - `run_subagent` が取るのは profile で、model は選べない。組み込みは `subagent_explore`（読み取りだけ。既定の subagent の model）と `subagent_general`（すべての道具。本体と同じ model）。本体と違う model で書かせる、動かさせるときは `base:outsider-a` と `base:outsider-b`（model は各 agent 定義の `model` の行にだけある）。
+- plugin の subagent（`base:` で始まる profile）があるのは local の session だけで、cloud の session にはない。profile の一覧になければ、ほかの agent や自分の作業で代えず、その役がいないことを報告する。代え方があるのは `tools/no-comments.md` の `base:comment-reviewer` だけだ。
 - subagent にこの文書は届かない。入口の rule が届いていても、従わせるのは `worker.md` だ。起動するときは kickoff の 1 行目を `最初に <mode のディレクトリの絶対パス>/worker.md を読む。` にする。検証役 `base:verifier` だけは別で、kickoff は `playbooks/shipping.md` の 5 が決める 2 行だ。
 - 毎回新しく起動する：直しの回、続きの作業、やり直しは、元の依頼、その後の指示、前の subagent の報告と branch を渡して、新しい subagent に頼む。前の subagent を続けて使うのは、その中にしかない状態（checkout、commit していない変更、動いている process）が要るときだけ。
 - subagent の仕事は本体のもの：報告をそのまま信じず、diff を自分で読み、自分の言葉でまとめる。subagent には内容を貼らず、ファイルのパスを渡す。

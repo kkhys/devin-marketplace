@@ -58,7 +58,7 @@ Everything below needs a logged-in Devin, which the port did not have. Verified 
 - The name the `skill` tool and `run_subagent` take for a plugin's skill and agent (`base:<name>` is what the documents write)
 - That `permissions.allow` in a plugin skill's frontmatter is honoured, and that the model names in `agents/*.md` exist for the account
 - That a background command that exits wakes the agent (the watch of `babysit`, the heartbeat of `autonomous-run.md`)
-- Anything in a cloud session
+- Anything in a cloud session. Two gaps are known: nothing a session can read says it is a cloud session, so `shipping.md` and `babysit` leave that to the agent; and if `gh` writes as Devin's bot account there, a reply the plugin posted is not from a trusted author, so the thread never reads as answered (`scripts/lib/unresolved-threads.jq`)
 
 When one of these is settled in a session, fix the document that assumed it and remove the line here.
 

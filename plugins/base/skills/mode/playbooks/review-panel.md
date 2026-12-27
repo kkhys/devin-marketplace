@@ -72,7 +72,7 @@ Gemini 用。`<…>` は、その repository の AGENTS.md か CLAUDE.md と既�
 
 ## 4. 頼む
 
-どの相手も、head を取り出した別の worktree で動かす（`git worktree add --detach <dir> <head>`。commit していない変更が範囲に入るなら、その patch を当てる）。時間がかかるので、全員を background で起動し、全員が終わるまで待つ。
+どの相手も、head を取り出した別の worktree で動かす（`git worktree add --detach <dir> <head>`。commit していない変更が範囲に入るなら、その patch を当てる）。時間がかかるので、全員を background で起動し、全員が終わるまで待つ。subagent をbackground にするのは、相手が使う道具（`exec`、書くなら `edit` と `write`）がこの session で許可済みのときだけだ。background の subagent は、承認済みでない道具を拒否され、聞き返せない。許可がなければ、foreground で 1 つずつ起動する。
 
 外部の CLI は、下の形の 1 行を、ほかの command とつなげずに単独で実行する。依頼文のファイルと worktree は、その前に別の command で用意しておく。許可の規則は単独の command にしか当たらない。permission に拒否されたら（無人の session は、承認が要る command を拒否して先へ進む）、別の手段では呼ばず、拒否された command を報告して先へ進む。
 

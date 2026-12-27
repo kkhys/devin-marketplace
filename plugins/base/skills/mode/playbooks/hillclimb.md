@@ -11,7 +11,7 @@ metric と、実験の正しさはあなたのもの。測れる 1 つのもの�
 3. `playbooks/opening-a-pr.md` の「branch」を行ってから、`tools/show-me-your-work.md` で判断の記録を開く。記録の置き場は branch で決まるので、branch より先に開くと 2 つに割れる。1 周 1 行で、decision に仮説と変更、evidence に前後の数値と commit、result に `kept` か `reverted` を書く。毎周の前に読む。
 4. 仮説はどれも 1 の architecture に根ざし、具体的な仕組みを名指しする（「X は最初の描画を止めるので、起動の経路から外して遅らせる」。「何かを memo 化してみる」ではない）。性能の metric なら、`playbooks/perf-issue.md` の 2 の順に並べる。借りるのは順番だけで、その段の止める決まりは借りない。
 5. 1 周に仮説 1 つで回す。
-   - 範囲を絞って変更を書く。独立した仮説が 2 つ以上あるときは subagent に並行で渡してよい。そのときは本体が `git worktree add -b <branch> <dir> <出発点の SHA>` で 1 つずつ別の worktree を作り、kickoff で渡す（`principles/separate-before-serializing-shared-state.md`）。
+   - 範囲を絞って変更を書く。独立した仮説が 2 つ以上あるときは subagent に並行で渡してよい。そのときは本体が `git worktree add -b <branch> <dir> <出発点の SHA>` で 1 つずつ別の worktree を作り、kickoff で渡す。background にするのは、subagent が使う道具（`exec`、書くなら `edit` と `write`）がこの session で許可済みのときだけだ。background の subagent は、承認済みでない道具を拒否され、聞き返せない。許可がなければ、foreground で 1 つずつ起動する（`principles/separate-before-serializing-shared-state.md`）。
    - 凍結した道具で前後を測り、regression の関門を走らせる。
    - 採るのは、metric が noise を越えて動き、関門が green のままのときだけ。そうでなければ、変更を丸ごと戻す。「効くかもしれない」調整は残さない。
    - 採った修正 1 つにつき「commit」を 1 つ。変えたファイルだけを名指しで stage する。採っても戻しても、記録に 1 行書く。
@@ -25,6 +25,6 @@ metric と、実験の正しさはあなたのもの。測れる 1 つのもの�
 9. `playbooks/opening-a-pr.md` を「PR」まで通しで行い、draft PR を作る。採った commit は、入れた順のまま出す。本文は `tools/unslop.md` に通す。続けて「PR のあと」を行う。
 10. `babysit` を呼び、CI が green で未解決の thread がなくなるまで見張る。
 11. `playbooks/shipping.md` を読み、1 から行う。merge したときも、止まったときも、続けて `playbooks/reflect.md` の「毎回の記録」を行い、報告を出す。
-   - shipping の 1 で owner が `kkhys` でなかったとき：ready にも merge にもしない。`bash <mode のディレクトリ>/../babysit/scripts/pr-watch.sh --pr <URL> --once` の snapshot で、`ci.is_green` が true でないか、`reviews.unresolved_thread_count` が 0 でなければ、見張りは green に着いていない。検証役を起動せず、止まっている理由を報告する。green に着いていて、`verification` の `## Verifier` に今の head（snapshot の `pr.head_sha`）での判定がなければ、`run_subagent` を profile `base:verifier` で 1 回だけ起動する。kickoff は PR の URL と head の SHA の 2 行だけで、`worker.md` の行も付けない。返った block を `artifact-templates.md` の `## Verifier` のとおりに `verification` に書き足し（`verification` がない PR では報告にだけ載せる）、判定を報告に書く。`FAIL` は内容を報告して止まり、直しには戻らない。
+   - shipping の 1 で owner が `kkhys` でなかったとき：ready にも merge にもしない。`bash <mode のディレクトリ>/../babysit/scripts/pr-watch.sh --pr <URL> --once` の snapshot で、`ci.is_green` が true でないか、`reviews.unresolved_thread_count` が 0 でなければ、見張りは green に着いていない。検証役を起動せず、止まっている理由を報告する。green に着いていて、`verification` の `## Verifier` に今の head（snapshot の `pr.head_sha`）での判定がなければ、`run_subagent` を profile `base:verifier` で 1 回だけ起動する。kickoff は PR の URL と head の SHA の 2 行だけで、`worker.md` の行も付けない。`base:verifier` が profile の一覧になければ、ほかの agent や自分の確認で代えず、検証役を起動できなかったと報告して終える。返った block を `artifact-templates.md` の `## Verifier` のとおりに `verification` に書き足し（`verification` がない PR では報告にだけ載せる）、判定を報告に書く。`FAIL` は内容を報告して止まり、直しには戻らない。
 
 報告：metric と目標、baseline から最後までの数値と差の割合、回した周の数（採った数と戻した数）、採った修正を 1 つ 1 行で、判断の記録のパス、さらに押すなら次に試すいちばん良い案。8 から 11 の段ごとに、呼んだスキルや道具と結果を 1 行ずつ書く。最後に `tools/show-me-your-work.md` の「注意」の節を置く。
